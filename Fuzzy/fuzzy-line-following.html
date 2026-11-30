@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ファジィ制御で直線追従</title>
+<style>
+/* VOICE: 講義で投影する実験ノート。落ち着いて、数字ははっきり
+   IDEA: ライントレースのコースマット（白いマットに黒いテープ）
+   PICTURE: 上へ走るロボットと軌跡。右にメンバシップ関数と5つのルールが同時に動く
+   COLOUR and TYPE: マットの白、テープの黒、ラベル5色は配布図と同じ。OS標準の日本語ゴシック
+   LAYOUT: 左にコース、右に推論の中身。600px未満で縦に積む */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#14161c);--ink:light-dark(#16181d,#eceef2);--sub:light-dark(#555b66,#a9afba);
+--mat:light-dark(#f3f2ec,#20232b);--grid:light-dark(#dedcd2,#2e323c);--tape:light-dark(#111111,#f2f2f2);
+--line:light-dark(#d9dce2,#353a46);--panel:light-dark(#f7f8fa,#1b1e25);
+--fz:#7c3aed;--hl:light-dark(#fff3c4,#3a3313)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hiragino Sans","Hiragino Kaku Gothic ProN","Meiryo","Noto Sans JP",sans-serif;overflow-x:clip}
+header{padding:20px max(3vw,16px) 8px}
+h1{font-size:clamp(26px,3.2vw,34px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--sub)}
+main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;padding:12px max(3vw,16px) 28px;max-width:1400px}
+.field{position:relative;min-height:560px;border-radius:10px;overflow:hidden;background:var(--mat);border:1px solid var(--line);touch-action:none;cursor:crosshair}
+.field canvas{position:absolute;inset:0;width:100%;height:100%}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:12px}
+button{font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--fz);border-color:var(--fz);color:#fff;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--fz);outline-offset:2px}
+label{display:flex;align-items:center;gap:8px;font-size:15px}
+input[type=range]{width:150px;accent-color:var(--fz);min-height:44px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--fz)}
+.panel{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h2{font-size:18px;margin:0 0 8px}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.read div{background:var(--bg);border-radius:8px;padding:8px 10px}
+.read b{display:block;font-size:clamp(20px,2.4vw,26px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.read span{font-size:13px;color:var(--sub)}
+.fig{position:relative;height:230px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left}
+th{background:var(--bg);font-weight:700}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.on td{background:var(--hl)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.calc{margin-top:10px;font-size:15px;line-height:1.7;font-variant-numeric:tabular-nums}
+.calc b{color:var(--fz);font-size:18px}
+.note{font-size:13px;color:var(--sub);margin:6px 0 0}
+main>section:first-child{position:sticky;top:12px;align-self:start}
+.field{height:min(78vh,760px)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}main>section:first-child{position:static}.field{height:auto;min-height:460px}}
+@media(max-width:600px){table{font-size:13px}.read b{font-size:19px}}
+</style>
+</head>
+<body>
+<header>
+<h1>ファジィ制御で直線追従</h1>
+<p>コースの好きな場所をクリックするとロボットを置ける（ドラッグすると向きも決められる）。ロボットは上へ進みながら黒い線に戻る。</p>
+</header>
+<main>
+<section>
+  <div class="field" id="field"><canvas id="cv"></canvas>
+      </div>
+  <div class="ctrl">
+    <button class="pri" id="play">一時停止</button>
+    <button id="restart">同じ場所からやり直す</button>
+    <label>初期の向き <input type="range" id="ang" min="-180" max="180" step="5" value="-30"><span id="angV">左へ30°</span></label>
+    <label>再生速度 <input type="range" id="spd" min="0.5" max="3" step="0.5" value="1"><span id="spdV">×1</span></label>
+  </div>
+</section>
+<section class="panel">
+  <div class="card read">
+    <div><span>位置偏差 e（右が＋）</span><b id="rE">0.00 m</b></div>
+    <div><span>今の向き</span><b id="rT">0°</b></div>
+    <div><span>目標の向き（推論の出力）</span><b id="rR">0°</b></div>
+  </div>
+  <div class="card">
+    <h2>① メンバシップ関数：e がどのラベルにどれだけ当てはまるか</h2>
+    <div class="fig"><svg id="mf"></svg></div>
+  </div>
+  <div class="card">
+    <h2>② ルール：当てはまりの度合い（適合度）で出力を混ぜる</h2>
+    <table><thead><tr><th>もし e が</th><th>ならば向きを</th><th class="n">適合度 μ</th></tr></thead><tbody id="rules"></tbody></table>
+  </div>
+  <div class="card">
+    <h2>③ 出力：切り取った図形を重ね，その重心を目標の向きにする</h2>
+    <div class="fig"><svg id="out"></svg></div>
+    <div class="calc" id="calc2"></div>
+    <p class="note">推論はMamdani型：各ルールの出力（三角形）を適合度の高さで切り取り（min），重ねて（max），できた図形の重心を目標の向きにする（重心法）。ロボットは目標の向きへ毎秒最大90°で旋回し，0.3 m/s で進む。</p>
+  </div>
+</section>
+</main>
+<script>
+{
+const MF=[
+ {k:'NL',jp:'左大',col:'#2f5be0',out:45,f:e=>e<=-0.6?1:e>=-0.3?0:(-0.3-e)/0.3},
+ {k:'NS',jp:'左小',col:'#d96a0b',out:20,f:e=>tri(e,-0.6,-0.3,0)},
+ {k:'ZO',jp:'中央',col:'#7c3aed',out:0,f:e=>tri(e,-0.3,0,0.3)},
+ {k:'PS',jp:'右小',col:'#d63aa8',out:-20,f:e=>tri(e,0,0.3,0.6)},
+ {k:'PL',jp:'右大',col:'#1b2a6b',out:-45,f:e=>e>=0.6?1:e<=0.3?0:(e-0.3)/0.3}];
+function tri(e,a,b,c){return e<=a||e>=c?0:e<=b?(e-a)/(b-a):(c-e)/(c-b)}
+const dirTxt=d=>Math.abs(d)<0.5?'まっすぐ':(d>0?'右へ':'左へ')+Math.abs(d).toFixed(0)+'°';
+const V=0.3,WMAX=90,R2D=180/Math.PI;
+const HW=25,TMIN=-75,TMAX=75,DT=0.5;
+const outMu=(t,c)=>tri(t,c-HW,c,c+HW);
+function agg(t,mu){let v=0;for(let i=0;i<5;i++)if(mu[i]>0)v=Math.max(v,Math.min(mu[i],outMu(t,MF[i].out)));return v}
+function infer(e){const mu=MF.map(m=>m.f(e));const s=mu.reduce((a,b)=>a+b,0);
+  const num=mu.reduce((a,m,i)=>a+m*MF[i].out,0);let A=0,M=0;
+  for(let t=TMIN;t<=TMAX;t+=DT){const v=agg(t,mu);A+=v;M+=v*t}
+  return {mu,ref:A>0?M/A:0,simp:s>0?num/s:0,s,A:A*DT}}
+function wrap(a){while(a>180)a-=360;while(a<-180)a+=360;return a}
+let start={x:0.8,y:0,th:-30},fz,running=true,speed=1,cam=0;
+function reset(){fz={x:start.x,y:start.y,th:start.th,tr:[[start.x,start.y]]}}
+function stepFz(r,dt){const {ref}=infer(r.x);const d=wrap(ref-r.th);const w=Math.max(-WMAX,Math.min(WMAX,3*d));r.th=wrap(r.th+w*dt);move(r,dt)}
+function move(r,dt){r.x+=V*Math.sin(r.th/R2D)*dt;r.y+=V*Math.cos(r.th/R2D)*dt;
+  const t=r.tr[r.tr.length-1];if(Math.hypot(r.x-t[0],r.y-t[1])>0.01){r.tr.push([r.x,r.y]);if(r.tr.length>6000)r.tr.shift()}}
+const cv=document.getElementById('cv'),field=document.getElementById('field'),ctx=cv.getContext('2d');
+let W=0,H=0,S=1;
+function size(){const r=field.getBoundingClientRect(),dpr=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);S=W/2.6}
+new ResizeObserver(()=>{size();draw()}).observe(field);
+const probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
+const bottomY=()=>cam-(H/S)*0.3;
+const px=x=>W/2+x*S,py=y=>H-(y-bottomY())*S;
+function draw(){if(!W)return;const by=bottomY(),top=by+H/S;
+  ctx.clearRect(0,0,W,H);ctx.lineWidth=1;ctx.strokeStyle=css('--grid');ctx.fillStyle=css('--sub');ctx.font='12px "Hiragino Sans","Meiryo",sans-serif';
+  for(let g=Math.ceil(by/0.5)*0.5;g<top;g+=0.5){ctx.beginPath();ctx.moveTo(0,py(g));ctx.lineTo(W,py(g));ctx.stroke()}
+  for(let g=-1.25;g<=1.25;g+=0.25){if(Math.abs(g)<1e-9)continue;ctx.beginPath();ctx.moveTo(px(g),0);ctx.lineTo(px(g),H);ctx.stroke()}
+  ctx.textAlign='center';for(const g of[-1,-0.5,0.5,1])ctx.fillText((g>0?'+':'')+g+' m',px(g),H-8);
+  ctx.strokeStyle=css('--tape');ctx.lineWidth=Math.max(6,0.04*S);ctx.beginPath();ctx.moveTo(px(0),0);ctx.lineTo(px(0),H);ctx.stroke();
+  ctx.fillStyle=css('--sub');ctx.textAlign='left';ctx.fillText('← 左（e < 0）',8,H-28);ctx.textAlign='right';ctx.fillText('右（e > 0）→',W-8,H-28);
+  robot(fz,css('--fz'),false)}
+function robot(r,col,dash){ctx.strokeStyle=col;ctx.lineWidth=3;ctx.setLineDash(dash?[7,6]:[]);ctx.beginPath();
+  r.tr.forEach((p,i)=>i?ctx.lineTo(px(p[0]),py(p[1])):ctx.moveTo(px(p[0]),py(p[1])));ctx.stroke();ctx.setLineDash([]);
+  const X=px(r.x),Y=py(r.y),a=r.th/R2D,L=Math.max(14,0.09*S);ctx.save();ctx.translate(X,Y);ctx.rotate(a);
+  ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,-L);ctx.lineTo(L*0.62,L*0.7);ctx.lineTo(0,L*0.4);ctx.lineTo(-L*0.62,L*0.7);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=css('--bg');ctx.lineWidth=1.5;ctx.stroke();ctx.restore()}
+const svg=document.getElementById('mf');
+function drawMF(e){const w=svg.clientWidth,h=svg.clientHeight;if(!w)return;const L=40,R=10,T=10,B=34;
+  const X=v=>L+(v+1)/2*(w-L-R),Y=v=>T+(1-v)*(h-T-B);let s='';
+  for(const t of[0,0.5,1])s+=`<line x1="${L}" x2="${w-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(t)+4}" font-size="12" text-anchor="end" fill="var(--sub)">${t.toFixed(1)}</text>`;
+  const ticks=w<420?[-1,-0.6,0,0.6,1]:[-1,-0.6,-0.3,0,0.3,0.6,1];
+  for(const t of ticks)s+=`<text x="${X(t)}" y="${h-B+16}" font-size="12" text-anchor="middle" fill="var(--sub)">${t}</text>`;
+  s+=`<text x="${(L+w-R)/2}" y="${h-4}" font-size="12" text-anchor="middle" fill="var(--sub)">位置偏差 e [m]</text>`;
+  MF.forEach(m=>{let d='';for(let i=0;i<=200;i++){const v=-1+i/100;d+=(i?'L':'M')+X(v).toFixed(1)+' '+Y(m.f(v)).toFixed(1)}
+    s+=`<path d="${d}" fill="none" stroke="${m.col}" stroke-width="2.5"/>`});
+  const ec=Math.max(-1,Math.min(1,e));s+=`<line x1="${X(ec)}" x2="${X(ec)}" y1="${T}" y2="${h-B}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  MF.forEach(m=>{const g=m.f(e);if(g>0.001){s+=`<circle cx="${X(ec)}" cy="${Y(g)}" r="6" fill="${m.col}" stroke="var(--bg)" stroke-width="2"/>`;
+    const right=X(ec)<w-80;s+=`<text x="${X(ec)+(right?10:-10)}" y="${Y(g)+(g>0.9?14:-6)}" font-size="13" font-weight="700" text-anchor="${right?'start':'end'}" fill="${m.col}">${m.k} ${g.toFixed(2)}</text>`}});
+  svg.innerHTML=s}
+new ResizeObserver(()=>drawMF(fz?fz.x:0)).observe(svg);
+const tb=document.getElementById('rules');
+function ui(){const e=fz.x,r=infer(e);
+  document.getElementById('rE').textContent=(e>=0?'+':'')+e.toFixed(2)+' m';
+  document.getElementById('rT').textContent=dirTxt(fz.th);document.getElementById('rR').textContent=dirTxt(r.ref);
+  tb.innerHTML=MF.map((m,i)=>`<tr class="${r.mu[i]>0?'on':''}"><td><span class="sw" style="background:${m.col}"></span>${m.k}（${m.jp}）</td><td>${dirTxt(m.out)}</td><td class="n">${r.mu[i].toFixed(2)}</td></tr>`).join('');
+  document.getElementById('calc2').innerHTML=`重心 ＝ ∫θ・μ(θ)dθ ÷ ∫μ(θ)dθ ＝ <b>${dirTxt(r.ref)}</b>（図形の面積 ${r.A.toFixed(1)}）<br>参考：簡略化推論法（重み付き平均）なら ${dirTxt(r.simp)}`;
+  drawMF(e);drawOut(r)}
+const so=document.getElementById('out');
+function drawOut(r){const w=so.clientWidth,h=so.clientHeight;if(!w)return;const L=40,Rr=10,T=10,B=34;
+  const X=v=>L+(v-TMIN)/(TMAX-TMIN)*(w-L-Rr),Y=v=>T+(1-v)*(h-T-B);let s='';
+  for(const t of[0,0.5,1])s+=`<line x1="${L}" x2="${w-Rr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(t)+4}" font-size="12" text-anchor="end" fill="var(--sub)">${t.toFixed(1)}</text>`;
+  const ticks=w<420?[-45,0,45]:[-45,-20,0,20,45];
+  for(const t of ticks)s+=`<text x="${X(t)}" y="${h-B+16}" font-size="12" text-anchor="middle" fill="var(--sub)">${t<0?'左'+(-t):t>0?'右'+t:'0'}°</text>`;
+  s+=`<text x="${(L+w-Rr)/2}" y="${h-4}" font-size="12" text-anchor="middle" fill="var(--sub)">目標の向き θ</text>`;
+  MF.forEach((m,i)=>{const c=m.out;s+=`<path d="M${X(c-HW)} ${Y(0)}L${X(c)} ${Y(1)}L${X(c+HW)} ${Y(0)}" fill="none" stroke="${m.col}" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.7"/>`;
+    if(r.mu[i]>0){const u=r.mu[i],a=c-HW+u*HW,b=c+HW-u*HW;s+=`<path d="M${X(c-HW)} ${Y(0)}L${X(a)} ${Y(u)}L${X(b)} ${Y(u)}L${X(c+HW)} ${Y(0)}Z" fill="${m.col}" opacity="0.25"/>`}});
+  let d='';for(let t=TMIN;t<=TMAX;t+=DT)d+=(d?'L':'M')+X(t).toFixed(1)+' '+Y(agg(t,r.mu)).toFixed(1);
+  s+=`<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+  const gx=X(r.ref);s+=`<line x1="${gx}" x2="${gx}" y1="${T}" y2="${h-B}" stroke="#e0115f" stroke-width="3"/>`;
+  s+=`<path d="M${gx-8} ${h-B+2}L${gx+8} ${h-B+2}L${gx} ${h-B-10}Z" fill="#e0115f"/>`;
+  const right=gx<w-110;s+=`<text x="${gx+(right?8:-8)}" y="${T+14}" font-size="14" font-weight="700" text-anchor="${right?'start':'end'}" fill="#e0115f">重心 ${dirTxt(r.ref)}</text>`;
+  so.innerHTML=s}
+new ResizeObserver(()=>{if(fz)drawOut(infer(fz.x))}).observe(so);
+let last=performance.now(),acc=0,uiT=0;
+function loop(t){const dt=Math.min(0.05,(t-last)/1000)*speed;last=t;
+  if(running){acc+=dt;while(acc>1/120){stepFz(fz,1/120);acc-=1/120}
+    cam+= (fz.y-cam)*Math.min(1,dt*3)}
+  draw();if(t-uiT>100){ui();uiT=t}requestAnimationFrame(loop)}
+const ang=document.getElementById('ang'),angV=document.getElementById('angV');
+function setAng(v){start.th=v;ang.value=v;angV.textContent=dirTxt(v)}
+ang.addEventListener('input',()=>{setAng(+ang.value);reset()});
+document.getElementById('spd').addEventListener('input',e=>{speed=+e.target.value;document.getElementById('spdV').textContent='×'+speed});
+const play=document.getElementById('play');
+play.addEventListener('click',()=>{running=!running;play.textContent=running?'一時停止':'再生'});
+document.getElementById('restart').addEventListener('click',()=>{reset();running=true;play.textContent='一時停止'});
+let drag=null;
+function world(ev){const r=field.getBoundingClientRect();return{x:(ev.clientX-r.left-W/2)/S,y:bottomY()+(H-(ev.clientY-r.top))/S}}
+field.addEventListener('pointerdown',ev=>{const p=world(ev);drag=p;start.x=p.x;start.y=p.y;reset();running=true;play.textContent='一時停止';field.setPointerCapture(ev.pointerId)});
+field.addEventListener('pointermove',ev=>{if(!drag)return;const p=world(ev);if(Math.hypot(p.x-drag.x,p.y-drag.y)<0.05)return;
+  const a=Math.round(Math.atan2(p.x-drag.x,p.y-drag.y)*R2D/5)*5;setAng(a);start.x=drag.x;start.y=drag.y;reset()});
+field.addEventListener('pointerup',()=>{drag=null});
+setAng(start.th);reset();cam=start.y;size();ui();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
