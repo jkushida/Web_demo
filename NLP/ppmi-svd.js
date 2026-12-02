@@ -55,6 +55,13 @@ function cellExplanation() {
   const percent = value => `${(value*100).toFixed(1)}%`;
   const frac = (top,bottom) => `<span class="eq-frac"><span>${top}</span><span>${bottom}</span></span>`;
   const pairSelectors=stage===2?`<div class="pair-selectors"><label for="pair-row">注目語 x<select id="pair-row" data-pair-row>${s.words.map((word,i)=>`<option value="${i}" ${i===row?'selected':''}>${esc(word)}</option>`).join('')}</select></label><label for="pair-col">周辺語 y<select id="pair-col" data-pair-col>${s.words.map((word,i)=>`<option value="${i}" ${i===col?'selected':''}>${esc(word)}</option>`).join('')}</select></label></div>`:'';
+  if(stage===0) return `<div class="formula"><h3><span class="q-row">${esc(s.words[row])}</span> → <span class="q-col">${esc(s.words[col])}</span></h3>
+    <div class="quantity-legend" aria-label="数値の色と役割"><span class="q-count">共起回数</span><span class="q-row">行和</span><span class="q-col">列和</span><span class="q-total">共起回数の総和 N = ΣC</span></div>
+    <p>共起回数 C[x,y] = ${count}</p>
+    <p>注目語「${esc(s.words[row])}」の行和 = ${rsum}</p>
+    <p>周辺語「${esc(s.words[col])}」の列和 = ${csum}</p>
+    <p>共起回数の総和 N = ${total}</p>
+    <p>セルの値は、注目語「${esc(s.words[row])}」の文脈に周辺語「${esc(s.words[col])}」が現れた回数。</p></div>`;
   return `<div class="formula">${pairSelectors}<h3><span class="q-row">${esc(s.words[row])}</span> × <span class="q-col">${esc(s.words[col])}</span></h3>
     <div class="quantity-legend" aria-label="数値の色と役割"><span class="q-count">共起回数</span><span class="q-row">行和</span><span class="q-col">列和</span><span class="q-total">共起回数の総和 N = ΣC</span><span class="q-result">計算結果</span></div>
     <p>共起回数 C[x,y] = ${count}</p><p>行和 = ${rsum} ／ 列和 = ${csum} ／ 共起回数の総和 N = ${total}</p>
@@ -96,7 +103,7 @@ function render() {
   document.querySelectorAll('[role=tab]').forEach((b,i)=>{b.setAttribute('aria-selected',String(stage===stageIds[i]));b.tabIndex=stage===stageIds[i]?0:-1;});
   $('panel').setAttribute('aria-labelledby',`tab-${stageIds.indexOf(stage)}`);
   $('title').textContent = ['共起行列 C の生成','共起ペアを確率に変える','PMI行列：期待される共起と実際の共起を比べる','PPMI行列：PMIの負の値を0にする','PPMIを少ない成分で近似する','単語ベクトルUの先頭2成分','表現を変えたときの近い語'][stage];
-  $('lead').textContent = ['セルを選ぶと、同じ語の組を確率・PMI・PPMIまで追跡できる。','共起回数を共起行列の総和Nで割って確率にする。Nはコーパスの単語数ではない。','PMIが大きいほど、2つの単語は独立に現れると仮定した場合より、相対的に一緒に使われやすい。0は期待どおり、1は2倍、2は4倍。まれな語の組でも高くなるため、意味が似ているとは限らない。','0を含む疎な行列はまだ語彙数V次元。次にSVDで次元を減らす。',`単語1つを${s.words.length}成分から${k}成分へ。例えば k = 2 なら2成分を残す。kを変えると残す成分数も変わる。Uₖの各行を単語ベクトルとして使う。`,'点を選ぶと基準語が変わる。軸の符号や向き自体に意味はない。',`基準語「${s.words[q]}」を除外して比較。SVDは${k}次元を使用。`][stage];
+  $('lead').textContent = ['行は注目語、列は周辺語。セルを選ぶと共起回数と行和・列和を確認できる。','共起回数を共起行列の総和Nで割って確率にする。Nはコーパスの単語数ではない。','PMIが大きいほど、2つの単語は独立に現れると仮定した場合より、相対的に一緒に使われやすい。0は期待どおり、1は2倍、2は4倍。まれな語の組でも高くなるため、意味が似ているとは限らない。','0を含む疎な行列はまだ語彙数V次元。次にSVDで次元を減らす。',`単語1つを${s.words.length}成分から${k}成分へ。例えば k = 2 なら2成分を残す。kを変えると残す成分数も変わる。Uₖの各行を単語ベクトルとして使う。`,'点を選ぶと基準語が変わる。軸の符号や向き自体に意味はない。',`基準語「${s.words[q]}」を除外して比較。SVDは${k}次元を使用。`][stage];
   if(stage>=4 && s.S[0]<1e-12) {
     $('content').innerHTML='<div class="formula"><h3>PPMI行列が全て0</h3><p>共起の正の関連が残っていないため、SVDの軸から単語の関係を読み取れない。別の文章で比較する。</p></div>';
     $('previous').disabled=false; $('next').disabled=stage===6; $('step-count').textContent=`${stageIds.indexOf(stage)+1} / ${names.length}`;

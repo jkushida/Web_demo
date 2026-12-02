@@ -5,7 +5,7 @@
 <title>共起行列からPPMI・SVDへ | 自然言語処理</title><link rel="icon" href="data:,">
 <link rel="stylesheet" href="ppmi-svd.css?v=20261126-3">
 <link rel="stylesheet" href="learning-nav.css">
-<script defer src="ppmi-svd-data.js"></script><script defer src="ppmi-svd.js?v=20261126-10"></script>
+<script defer src="ppmi-svd-data.js"></script><script defer src="ppmi-svd.js?v=20261202-1"></script>
 </head>
 <body>
 <header><div><small>自然言語処理2026 · カウントベースの手法の改善</small><h1>共起行列からPPMI・SVDへ</h1></div><div class="learning-nav-wrap"><nav class="learning-nav" aria-label="関連教材の学習順"><a href="index.html">NLPトップ</a><span aria-hidden="true">｜</span><a href="vocabulary_builder.html">語彙表</a><span class="nav-arrow" aria-hidden="true">→</span><a href="cooccurrence.html">共起行列</a><span class="nav-arrow" aria-hidden="true">→</span><a href="ppmi-svd.html" aria-current="page">PPMI・SVD</a><span class="nav-arrow" aria-hidden="true">→</span><a href="cbow.html">CBOW</a></nav><small class="learning-nav-note">学習順の案内（データは引き継がれません）</small></div></header>
@@ -19,7 +19,7 @@
 <p class="note">この画面の N は共起行列の全セルの合計。同じ組の繰り返しも含めて数えた共起回数の総和で、コーパスの単語数とは異なる。</p>
 <p class="note">日本語は空白で分かち書き。英字は小文字化。句読点も数え、文境界をまたいで集計する。</p><a href="#explanation">計算の解説 ↓</a>
 </aside><main>
-<div class="tabs" role="tablist" aria-label="計算の段階"></div>
+<section class="learning-bridge" aria-label="前の教材とのつながり"><strong>学習の流れ：共起行列 → PMI → PPMI → SVD</strong><p><a href="cooccurrence.html">共起行列の教材</a>で最後まで集計した行列が、この画面の出発点です。共起回数を PMI・PPMI に変換し、SVD で少ない次元のベクトルにします。</p><p>初期設定は両ページとも同じ英文・左右1語です。設定は自動で引き継がれません。比較するときは両ページで同じ例文と幅を選んでください。この画面は用意された例文のみ対応します。</p><p>初期設定では単語数は8、共起回数の総和は14です。前の教材の N は単語数、この教材の N は共起回数の総和を表します。</p></section><div class="tabs" role="tablist" aria-label="計算の段階"></div>
 <section id="panel" role="tabpanel" tabindex="0"><h2 id="title"></h2><p id="lead"></p><div id="content"></div></section>
 <div class="step-nav"><button id="previous" aria-label="前の段階">← 前へ</button><span id="step-count"></span><button id="next" aria-label="次の段階">次へ →</button></div>
 </main></div>
