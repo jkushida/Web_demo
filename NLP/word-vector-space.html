@@ -43,7 +43,7 @@
       <section class="method">
         <h2><span>03</span>2次元に落とす</h2>
         <div class="dimension-flow"><b>100次元</b><i data-lucide="arrow-right"></i><b>2次元</b></div>
-        <p>PCAで選択中の語を投影。近い点は、100次元空間でも似ている傾向を持つ。</p>
+        <p>選択中の語をPCAで投影。図の近さは100次元での類似度を保証しない。近傍順位は元の100次元で計算する。</p>
         <p>横軸・縦軸に名前や意味はない。表示する語を変えると軸も変わる。</p>
       </section>
       <a class="secondary link-button" href="cbow.html"><i data-lucide="workflow"></i>CBOWの学習過程へ</a>
@@ -52,7 +52,7 @@
     <section class="visualization">
       <div id="error" role="alert" hidden></div>
       <div class="plot-header">
-        <div><span class="eyebrow">100次元の関係を2次元へ投影</span><h2 id="plot-title">自動車と関連語</h2></div>
+        <div><span class="eyebrow">共起行列ではなく、改良CBOWの学習済みベクトルを表示</span><span class="eyebrow">100次元の関係を2次元へ投影</span><h2 id="plot-title">自動車と関連語</h2></div>
         <div class="legend"><span><b class="focus-dot"></b>テーマ語</span><span><b class="neighbor-dot"></b>近傍語</span><span><b class="query-ring"></b>基準語</span></div>
       </div>
       <div class="plot-shell" id="plot-shell">
@@ -74,7 +74,7 @@
       <div id="neighbor-list" class="neighbor-list"></div>
       <div class="reading">
         <h3>ここで確認すること</h3>
-        <p>単語は100個の実数で表される。意味や使われ方が近い語は、ベクトルの向きも近くなる。</p>
+        <p>このページは共起行列ではなく、PTBで学習した改良CBOWの学習済み単語ベクトルを表示する。単語は100個の実数で表され、意味や使われ方が近い語はベクトルの向きも近くなる。</p>
         <p>このモデルは新聞記事の小規模コーパスPTBで学習したため、一般知識や日本語は持たない。</p>
       </div>
     </aside>
