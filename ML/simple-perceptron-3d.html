@@ -55,7 +55,7 @@
     .page {
       width: min(1440px, calc(100% - 32px));
       margin: 0 auto;
-      padding: 20px 0 32px;
+      padding: 14px 0 24px;
     }
 
     .topbar {
@@ -63,7 +63,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      margin-bottom: 16px;
+      margin-bottom: 10px;
     }
 
     .back-link {
@@ -83,7 +83,7 @@
     }
 
     .intro {
-      margin-bottom: 18px;
+      margin-bottom: 12px;
     }
 
     h1 {
@@ -95,7 +95,7 @@
 
     .intro p {
       max-width: 820px;
-      margin: 8px 0 0;
+      margin: 5px 0 0;
       color: var(--muted);
       font-size: 15px;
       line-height: 1.7;
@@ -174,7 +174,7 @@
       display: block;
       width: 100%;
       height: auto;
-      aspect-ratio: 1.32 / 1;
+      aspect-ratio: 1.58 / 1;
       cursor: grab;
       touch-action: none;
     }
@@ -206,7 +206,7 @@
     }
 
     .panel-section {
-      padding: 14px;
+      padding: 10px 12px;
       border-bottom: 1px solid var(--line);
     }
 
@@ -215,7 +215,7 @@
     }
 
     .panel-section h2 {
-      margin: 0 0 12px;
+      margin: 0 0 8px;
       font-size: 15px;
       letter-spacing: 0;
     }
@@ -238,7 +238,7 @@
     }
 
     .slider-row + .slider-row {
-      margin-top: 13px;
+      margin-top: 8px;
     }
 
     .slider-label {
@@ -269,7 +269,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
-      margin-top: 14px;
+      margin-top: 9px;
     }
 
     .text-button {
@@ -410,7 +410,7 @@
     }
 
     .confusion-block {
-      margin-top: 12px;
+      margin-top: 8px;
     }
 
     .confusion-caption {
@@ -433,11 +433,11 @@
     .confusion-matrix {
       width: 100%;
       table-layout: fixed;
-      border-spacing: 4px;
+      border-spacing: 3px;
     }
 
     .confusion-matrix th {
-      height: 28px;
+      height: 22px;
       color: #596579;
       font-size: 10px;
       font-weight: 700;
@@ -450,7 +450,7 @@
     }
 
     .matrix-cell {
-      height: 58px;
+      height: 46px;
       border: 1px solid var(--line);
       border-radius: 6px;
       text-align: center;
@@ -468,7 +468,7 @@
 
     .matrix-cell strong {
       margin-top: 1px;
-      font-size: 19px;
+      font-size: 17px;
       font-variant-numeric: tabular-nums;
     }
 
@@ -492,8 +492,8 @@
 
     .legend {
       display: grid;
-      gap: 8px;
-      margin-top: 12px;
+      gap: 5px;
+      margin-top: 8px;
     }
 
     .legend-item {
@@ -534,7 +534,7 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 0;
-      margin-top: 14px;
+      margin-top: 10px;
       overflow: hidden;
     }
 
@@ -559,7 +559,7 @@
       line-height: 1.65;
     }
 
-    @media (max-width: 1190px) {
+    @media (max-width: 900px) {
       .workspace {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
@@ -589,6 +589,27 @@
 
       .lesson article:last-child {
         border-bottom: 0;
+      }
+    }
+
+    @media (min-width: 901px) {
+      .workspace {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 260px;
+      }
+
+      .control-panel {
+        display: block;
+        grid-column: auto;
+      }
+
+      .panel-section {
+        border-right: 0;
+      }
+
+      /* 大画面では主要情報（重み・分類結果）を優先して表示する */
+      .control-panel .panel-section:first-child,
+      .control-panel .panel-section:last-child {
+        display: none;
       }
     }
 
@@ -634,6 +655,302 @@
         border-right: 0;
       }
     }
+
+
+    /* 真上ビューの点に載せたときの吹き出し（画面幅によらず使う） */
+    .point-tooltip {
+      position: absolute;
+      z-index: 5;
+      display: grid;
+      gap: 2px;
+      max-width: 230px;
+      padding: 8px 10px;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.97);
+      box-shadow: 0 4px 14px rgba(16, 24, 40, 0.14);
+      pointer-events: none;
+    }
+
+    .point-tooltip strong {
+      font-size: 13px;
+    }
+
+    .point-tooltip.correct strong {
+      color: #176b5c;
+    }
+
+    .point-tooltip.error strong {
+      color: #9a6200;
+    }
+
+    .point-tooltip .tooltip-note {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .point-tooltip .tooltip-row {
+      color: #344054;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 載せている点に対応する混同行列のセルを光らせる */
+    .matrix-cell.is-hovered {
+      box-shadow: 0 0 0 2px #1f6f5f inset;
+    }
+
+    /* ===== ここから：1画面に収めるレイアウト調整（2026-12-07） ===== */
+    /* 901px 以上の画面だけに効かせる。タブレット・スマホの既存レイアウトは変えない */
+    @media (min-width: 901px) {
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        overflow: hidden;              /* ページ全体はスクロールさせない */
+      }
+
+      .page {
+        height: 100dvh;
+        display: grid;
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        gap: 8px;
+        padding: 10px 0;
+      }
+
+      .topbar {
+        margin-bottom: 0;
+      }
+
+      /* 列の比率：3Dは幅で大きさが決まるので、3D側を広くとる */
+      .workspace {
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 268px;
+      }
+
+      /* ツールバーに置いたトグルとボタン */
+      .toolbar-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #475467;
+        font-size: 12px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .toolbar-toggle input {
+        width: 15px;
+        height: 15px;
+        margin: 0;
+        accent-color: var(--accent);
+      }
+
+      .toolbar-button {
+        min-height: 30px;
+        padding: 5px 10px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      /* 凡例はキャンバスに重ねる（レイアウトの高さを使わない） */
+      .legend.canvas-legend {
+        position: absolute;
+        right: 12px;
+        top: 10px;
+        display: grid;
+        gap: 4px;
+        margin: 0;
+        padding: 7px 9px;
+        border: 1px solid rgba(216, 222, 230, 0.88);
+        border-radius: 5px;
+        background: rgba(255, 255, 255, 0.88);
+        pointer-events: none;
+      }
+
+      .legend.canvas-legend .legend-item {
+        gap: 7px;
+        font-size: 11px;
+      }
+
+      /* 式は見出しの下に1枚だけ置く */
+      .panel-section .equation {
+        margin-bottom: 8px;
+        padding: 7px 9px;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      /* 「データ」セクションを消したので、隠す指定も要らない */
+      .control-panel .panel-section:first-child,
+      .control-panel .panel-section:last-child {
+        display: block;
+      }
+
+      /* 見出しと説明文を1行に並べる */
+      .intro {
+        display: flex;
+        align-items: baseline;
+        gap: 16px;
+        margin-bottom: 0;
+      }
+
+      .intro h1 {
+        flex: 0 0 auto;
+        font-size: 23px;
+      }
+
+      .intro p {
+        flex: 1 1 0;
+        min-width: 0;
+        max-width: none;
+        margin: 0;
+        font-size: 12.5px;
+        line-height: 1.45;
+      }
+
+      /* 作業領域が残りの高さを使い切り、グラフは高さに合わせて伸びる */
+      .workspace {
+        height: 100%;
+        min-height: 0;
+        align-items: stretch;
+      }
+
+      .plot-panel {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        min-height: 0;
+      }
+
+      .plot-wrap {
+        min-height: 0;
+      }
+
+      .plot-wrap canvas {
+        width: 100%;
+        height: 100%;
+        aspect-ratio: auto;            /* 幅ではなく残りの高さで決める */
+      }
+
+      .control-panel {
+        min-height: 0;
+        overflow-y: auto;              /* 念のための保険。通常は収まる */
+      }
+
+      /* 右の操作パネルを詰める */
+      .panel-section {
+        padding: 8px 10px;
+      }
+
+      .panel-section h2 {
+        margin-bottom: 6px;
+      }
+
+      .slider-label {
+        margin-bottom: 3px;
+        font-size: 12.5px;
+      }
+
+      .slider-row + .slider-row {
+        margin-top: 6px;
+      }
+
+      .button-row {
+        margin-top: 7px;
+      }
+
+      .text-button {
+        min-height: 32px;
+      }
+
+      .display-mode {
+        margin-bottom: 8px;
+      }
+
+      .display-mode-note {
+        margin-top: 5px;
+      }
+
+      .segmented span {
+        min-height: 28px;
+      }
+
+      .stat {
+        padding: 7px;
+      }
+
+      .stat strong {
+        font-size: 17px;
+      }
+
+      .confusion-block {
+        margin-top: 6px;
+      }
+
+      .stat {
+        padding: 6px;
+      }
+
+
+      .confusion-caption {
+        margin-bottom: 4px;
+      }
+
+      .matrix-cell {
+        height: 34px;
+      }
+
+      .matrix-cell strong {
+        font-size: 16px;
+      }
+
+      .display-mode-note {
+        margin-top: 4px;
+        font-size: 10.5px;
+        line-height: 1.45;
+      }
+
+      /* 凡例は縦3行ではなく横に流す */
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        margin-top: 6px;
+      }
+
+      .legend-item {
+        gap: 6px;
+        font-size: 11px;
+      }
+
+      /* 下の解説は1行ずつに収める */
+      .lesson {
+        margin-top: 0;
+      }
+
+      .lesson article {
+        padding: 7px 12px;
+      }
+
+      .lesson h2 {
+        margin-bottom: 3px;
+        font-size: 12.5px;
+      }
+
+      .lesson p {
+        font-size: 11.5px;
+        line-height: 1.45;
+      }
+    }
+
+    /* 画面が低いとき（1280×720 のプロジェクタなど）は下の解説を畳む */
+    @media (min-width: 901px) and (max-height: 780px) {
+      .lesson {
+        display: none;
+      }
+    }
+    /* ===== ここまで：1画面に収めるレイアウト調整 ===== */
   </style>
 </head>
 <body>
@@ -659,6 +976,10 @@
             <span>赤い面: 予測1　青い面: 予測0</span>
           </div>
           <div class="plot-actions">
+            <label class="toolbar-toggle" for="autoRotateInput">
+              <input id="autoRotateInput" type="checkbox" />
+              自動回転
+            </label>
             <button id="zoomOutButton" class="icon-button" type="button" title="縮小" aria-label="縮小">−</button>
             <button id="zoomInButton" class="icon-button" type="button" title="拡大" aria-label="拡大">＋</button>
             <button id="resetViewButton" class="icon-button" type="button" title="視点を戻す" aria-label="視点を戻す">↺</button>
@@ -675,13 +996,24 @@
             このブラウザはCanvas表示に対応していない。
           </canvas>
           <div class="canvas-hint">ドラッグ: 回転　ホイール: 拡大・縮小</div>
+          <div class="legend canvas-legend" aria-label="凡例">
+            <div class="legend-item"><span class="legend-dot red"></span>クラス1（正解 y=1）</div>
+            <div class="legend-item"><span class="legend-dot blue"></span>クラス0（正解 y=0）</div>
+            <div class="legend-item"><span class="legend-surface"></span>予測出力 ŷ の段差面</div>
+          </div>
         </div>
       </section>
 
       <section class="plot-panel" aria-labelledby="top-view-heading">
         <div class="plot-toolbar">
           <strong id="top-view-heading">真上から見た分類</strong>
-          <span>x₁–x₂ 平面</span>
+          <div class="plot-actions">
+            <label class="toolbar-toggle" for="errorHighlightInput">
+              <input id="errorHighlightInput" type="checkbox" checked />
+              誤分類点を囲む
+            </label>
+            <button id="generateButton" class="text-button toolbar-button" type="button">データを再生成</button>
+          </div>
         </div>
         <div class="plot-wrap">
           <canvas
@@ -694,20 +1026,17 @@
           >
             このブラウザはCanvas表示に対応していない。
           </canvas>
+          <div id="topViewTooltip" class="point-tooltip" role="status" aria-live="polite" hidden></div>
         </div>
       </section>
 
       <aside class="control-panel" aria-label="モデル操作">
         <section class="panel-section">
-          <h2>モデル</h2>
+          <h2>重みを変更</h2>
           <div class="equation">
             ŷ = H(w₀ + w₁x₁ + w₂x₂)
             <span id="boundaryText" class="boundary-text"></span>
           </div>
-        </section>
-
-        <section class="panel-section">
-          <h2>重みを変更</h2>
           <div class="slider-row">
             <label class="slider-label" for="w0Range">バイアス w₀ <output id="w0Value">1.00</output></label>
             <input id="w0Range" type="range" min="-8" max="8" step="0.1" value="1" />
@@ -762,36 +1091,19 @@
               <tbody>
                 <tr>
                   <th scope="row">正解1</th>
-                  <td class="matrix-cell correct"><span>TP</span><strong id="tpValue">-</strong></td>
-                  <td class="matrix-cell error"><span>FN</span><strong id="fnValue">-</strong></td>
+                  <td id="tpCell" class="matrix-cell correct"><span>TP</span><strong id="tpValue">-</strong></td>
+                  <td id="fnCell" class="matrix-cell error"><span>FN</span><strong id="fnValue">-</strong></td>
                 </tr>
                 <tr>
                   <th scope="row">正解0</th>
-                  <td class="matrix-cell error"><span>FP</span><strong id="fpValue">-</strong></td>
-                  <td class="matrix-cell correct"><span>TN</span><strong id="tnValue">-</strong></td>
+                  <td id="fpCell" class="matrix-cell error"><span>FP</span><strong id="fpValue">-</strong></td>
+                  <td id="tnCell" class="matrix-cell correct"><span>TN</span><strong id="tnValue">-</strong></td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <div class="legend" aria-label="凡例">
-            <div class="legend-item"><span class="legend-dot red"></span>クラス1（正解 y=1）</div>
-            <div class="legend-item"><span class="legend-dot blue"></span>クラス0（正解 y=0）</div>
-            <div class="legend-item"><span class="legend-surface"></span>予測出力 ŷ の段差面</div>
-          </div>
         </section>
 
-        <section class="panel-section">
-          <h2>データ</h2>
-          <button id="generateButton" class="text-button generate-button" type="button">データを再生成</button>
-          <label class="toggle-row" for="autoRotateInput">
-            <input id="autoRotateInput" type="checkbox" />
-            自動回転
-          </label>
-          <label class="toggle-row" for="errorHighlightInput">
-            <input id="errorHighlightInput" type="checkbox" checked />
-            誤分類点を黄色で囲む
-          </label>
-        </section>
       </aside>
     </section>
 
@@ -836,9 +1148,9 @@
     const errorHighlightInput = document.getElementById("errorHighlightInput");
 
     const limits = {
-      xMin: -15,
-      xMax: 20,
-      yMin: -20,
+      xMin: -10,
+      xMax: 10,
+      yMin: -10,
       yMax: 10,
       zMin: -0.16,
       zMax: 1.2,
@@ -902,10 +1214,10 @@
     function generateData(seed) {
       const random = createRandom(seed);
       const gaussian = createGaussian(random);
-      const class1X = Array.from({ length: 40 }, () => gaussian(10, 3));
-      const class1Y = Array.from({ length: 40 }, () => gaussian(1, 3));
-      const class0X = Array.from({ length: 40 }, () => gaussian(-4, 3));
-      const class0Y = Array.from({ length: 40 }, () => gaussian(-8, 3));
+      const class1X = Array.from({ length: 40 }, () => gaussian(5, 1.8));
+      const class1Y = Array.from({ length: 40 }, () => gaussian(3, 1.8));
+      const class0X = Array.from({ length: 40 }, () => gaussian(-5, 1.8));
+      const class0Y = Array.from({ length: 40 }, () => gaussian(-3, 1.8));
 
       data = [
         ...class1X.map((x, index) => ({ x, y: class1Y[index], label: 1 })),
@@ -1089,16 +1401,24 @@
       return unique.slice(0, 2);
     }
 
+    let topViewGeometry = null;      // 当たり判定に使う描画領域（drawTopView が更新する）
+    let hoveredIndex = -1;           // マウスが載っている点の番号
+
     function drawTopView() {
       if (!topCtx) return;
       const left = topWidth < 400 ? 42 : 50;
       const top = 20;
-      const plotWidth = topWidth - left - 18;
-      const plotHeight = topHeight - top - 48;
+      const availableWidth = topWidth - left - 18;
+      const availableHeight = topHeight - top - 48;
+      const plotSize = Math.min(availableWidth, availableHeight);
+      const plotLeft = left + (availableWidth - plotSize) / 2;
+      const plotWidth = plotSize;
+      const plotHeight = plotSize;
       const mapPoint = (point) => ({
-        x: left + ((point.x - limits.xMin) / (limits.xMax - limits.xMin)) * plotWidth,
+        x: plotLeft + ((point.x - limits.xMin) / (limits.xMax - limits.xMin)) * plotWidth,
         y: top + ((limits.yMax - point.y) / (limits.yMax - limits.yMin)) * plotHeight,
       });
+      topViewGeometry = { plotLeft, top, plotWidth, plotHeight };
 
       topCtx.clearRect(0, 0, topWidth, topHeight);
       topCtx.fillStyle = "#fff";
@@ -1133,7 +1453,7 @@
       topCtx.strokeStyle = "rgba(113, 130, 148, 0.2)";
       topCtx.lineWidth = 1;
       topCtx.textAlign = "center";
-      [-15, -10, -5, 0, 5, 10, 15, 20].forEach((value) => {
+      [-10, -5, 0, 5, 10].forEach((value) => {
         const x = mapPoint({ x: value, y: limits.yMin }).x;
         topCtx.beginPath();
         topCtx.moveTo(x, top);
@@ -1142,16 +1462,16 @@
         topCtx.fillText(String(value), x, top + plotHeight + 17);
       });
       topCtx.textAlign = "right";
-      [-20, -15, -10, -5, 0, 5, 10].forEach((value) => {
+      [-10, -5, 0, 5, 10].forEach((value) => {
         const y = mapPoint({ x: limits.xMin, y: value }).y;
         topCtx.beginPath();
-        topCtx.moveTo(left, y);
-        topCtx.lineTo(left + plotWidth, y);
+        topCtx.moveTo(plotLeft, y);
+        topCtx.lineTo(plotLeft + plotWidth, y);
         topCtx.stroke();
-        topCtx.fillText(String(value), left - 7, y + 4);
+        topCtx.fillText(String(value), plotLeft - 7, y + 4);
       });
       topCtx.strokeStyle = "#8793a0";
-      topCtx.strokeRect(left, top, plotWidth, plotHeight);
+      topCtx.strokeRect(plotLeft, top, plotWidth, plotHeight);
       topCtx.restore();
 
       const boundary = getBoundaryEndpoints(weights);
@@ -1170,11 +1490,20 @@
       topCtx.beginPath();
       topCtx.rect(left, top, plotWidth, plotHeight);
       topCtx.clip();
-      data.forEach((point) => {
+      data.forEach((point, index) => {
         const position = mapPoint(point);
         const isError = predict(point, weights) !== point.label;
+        if (index === hoveredIndex) {
+          topCtx.beginPath();
+          topCtx.arc(position.x, position.y, 9, 0, Math.PI * 2);
+          topCtx.fillStyle = "rgba(31, 111, 95, 0.16)";
+          topCtx.fill();
+          topCtx.strokeStyle = "#1f6f5f";
+          topCtx.lineWidth = 1.6;
+          topCtx.stroke();
+        }
         topCtx.beginPath();
-        topCtx.arc(position.x, position.y, 4.2, 0, Math.PI * 2);
+        topCtx.arc(position.x, position.y, index === hoveredIndex ? 5 : 4.2, 0, Math.PI * 2);
         topCtx.fillStyle = point.label === 1 ? "#ed5948" : "#2385df";
         topCtx.fill();
         topCtx.strokeStyle = errorHighlightInput.checked && isError
@@ -1230,8 +1559,8 @@
 
     function drawGrid() {
       const floorZ = limits.zMin;
-      const xTicks = [-15, -10, -5, 0, 5, 10, 15, 20];
-      const yTicks = [-20, -15, -10, -5, 0, 5, 10];
+      const xTicks = [-10, -5, 0, 5, 10];
+      const yTicks = [-10, -5, 0, 5, 10];
 
       xTicks.forEach((x) => {
         drawLine3d(
@@ -1413,8 +1742,8 @@
       drawLabel(
         "特徴量2 (x₂)",
         feature2End,
-        feature2Direction >= 0 ? 60 : -60,
-        cssWidth < 430 ? 48 : 21,
+        feature2Direction >= 0 ? 72 : -72,
+        cssWidth < 430 ? 48 : 30,
       );
       drawLabel(
         "出力 (y)",
@@ -1538,6 +1867,101 @@
       previousAnimationTime = time;
       animationFrame = requestAnimationFrame(animate);
     }
+
+    // ---- 真上ビュー：点にマウスを載せたときの表示 ----
+    const topViewTooltip = document.getElementById("topViewTooltip");
+    const matrixCells = {
+      TP: document.getElementById("tpCell"),
+      FN: document.getElementById("fnCell"),
+      FP: document.getElementById("fpCell"),
+      TN: document.getElementById("tnCell"),
+    };
+
+    // 正解ラベルと予測の組み合わせから、混同行列のどの枠に入るかを決める
+    function classifyPoint(point, weights) {
+      const predicted = predict(point, weights);
+      if (point.label === 1) {
+        return predicted === 1
+          ? { key: "TP", title: "TP（真陽性）", note: "正解1を1と予測＝当たり", tone: "correct" }
+          : { key: "FN", title: "FN（偽陰性）", note: "正解1を0と予測＝見逃し", tone: "error" };
+      }
+      return predicted === 1
+        ? { key: "FP", title: "FP（偽陽性）", note: "正解0を1と予測＝空振り", tone: "error" }
+        : { key: "TN", title: "TN（真陰性）", note: "正解0を0と予測＝当たり", tone: "correct" };
+    }
+
+    function topViewPointAt(cssX, cssY) {
+      if (!topViewGeometry) return -1;
+      const g = topViewGeometry;
+      let found = -1;
+      let nearest = 12;
+      data.forEach((point, index) => {
+        const px = g.plotLeft + ((point.x - limits.xMin) / (limits.xMax - limits.xMin)) * g.plotWidth;
+        const py = g.top + ((limits.yMax - point.y) / (limits.yMax - limits.yMin)) * g.plotHeight;
+        const distance = Math.hypot(px - cssX, py - cssY);
+        if (distance < nearest) {
+          nearest = distance;
+          found = index;
+        }
+      });
+      return found;
+    }
+
+    function clearHover() {
+      if (hoveredIndex === -1) return;
+      hoveredIndex = -1;
+      topViewTooltip.hidden = true;
+      topCanvas.style.cursor = "default";
+      Object.values(matrixCells).forEach((cell) => cell && cell.classList.remove("is-hovered"));
+      drawTopView();
+    }
+
+    function showHover(index, cssX, cssY) {
+      const point = data[index];
+      const weights = getWeights();
+      const kind = classifyPoint(point, weights);
+      const predicted = predict(point, weights);
+      topViewTooltip.className = "point-tooltip " + kind.tone;
+      topViewTooltip.innerHTML =
+        '<strong>' + kind.title + '</strong>' +
+        '<span class="tooltip-note">' + kind.note + '</span>' +
+        '<span class="tooltip-row">正解 y = ' + point.label + '　／　予測 ŷ = ' + predicted + '</span>';
+      topViewTooltip.hidden = false;
+
+      // 吹き出しがキャンバスからはみ出さないように寄せる
+      const boxWidth = topViewTooltip.offsetWidth;
+      const boxHeight = topViewTooltip.offsetHeight;
+      let left = cssX + 14;
+      let topPos = cssY - boxHeight - 12;
+      if (left + boxWidth > topWidth - 6) left = cssX - boxWidth - 14;
+      if (left < 6) left = 6;
+      if (topPos < 6) topPos = cssY + 16;
+      topViewTooltip.style.left = left + "px";
+      topViewTooltip.style.top = topPos + "px";
+
+      Object.entries(matrixCells).forEach(([key, cell]) => {
+        if (cell) cell.classList.toggle("is-hovered", key === kind.key);
+      });
+    }
+
+    topCanvas.addEventListener("mousemove", (event) => {
+      const rect = topCanvas.getBoundingClientRect();
+      const cssX = event.clientX - rect.left;
+      const cssY = event.clientY - rect.top;
+      const index = topViewPointAt(cssX, cssY);
+      if (index === -1) {
+        clearHover();
+        return;
+      }
+      if (index !== hoveredIndex) {
+        hoveredIndex = index;
+        drawTopView();
+      }
+      topCanvas.style.cursor = "pointer";
+      showHover(index, cssX, cssY);
+    });
+
+    topCanvas.addEventListener("mouseleave", clearHover);
 
     const resizeObserver = new ResizeObserver(resizeCanvas);
     resizeObserver.observe(canvas);
