@@ -718,6 +718,7 @@
             // n-1で割る理由（不偏推定）
             covHtml += '<div style="margin-top: 12px; padding: 12px; background: #fffde7; border-left: 4px solid #ffc107; border-radius: 4px;">';
             covHtml += '<strong>なぜ n-1 で割るの？（不偏推定）</strong><br>';
+            covHtml += '\\(n-1\\) で割るのは、統計学における<strong>「不偏分散（不偏共分散）」</strong>の考え方によるものです。<br>';
             covHtml += '標本データから<strong>平均も同時に推定</strong>しているため、自由度が1つ失われ、\\(n\\)で割ると母分散/母共分散を系統的に<strong>過小評価</strong>します。<br>';
             covHtml += 'そこで Bessel（ベッセル）の補正として \\((n-1)\\) で割ると、期待値が母分散/母共分散に一致する<strong>不偏推定量</strong>になります。<br><br>';
             covHtml += '$$\\bar{x}=\\frac{1}{n}\\sum_{i=1}^n x_i,\\quad s_X^2=\\frac{1}{n-1}\\sum_{i=1}^n (x_i-\\bar{x})^2,\\quad \\mathbb{E}[s_X^2]=\\sigma_X^2$$';
