@@ -785,6 +785,30 @@
             eigenHtml += `$\\lambda_1 = ${eigenvalues[0].toFixed(3)}, \\; \\lambda_2 = ${eigenvalues[1].toFixed(3)}$`;
             eigenHtml += '</div>';
             
+            // 7. 固有ベクトルの求め方
+            eigenHtml += '<div style="margin-top: 12px;">';
+            eigenHtml += '<strong>7. 固有ベクトルの求め方：</strong> 求めた \\(\\lambda\\) を \\((C-\\lambda I)\\mathbf{v}=\\mathbf{0}\\) に代入して \\(\\mathbf{v}=(x,\\,y)^T\\) を求める<br>';
+            const ca = covMatrix[0][0], cb = covMatrix[0][1], cd = covMatrix[1][1];
+            if (cb !== 0) {
+                const lam = eigenvalues, f = (v) => v.toFixed(3);
+                const raw = [[cb, lam[0] - ca], [cb, lam[1] - ca]];
+                const nrm = raw.map(r => Math.sqrt(r[0] * r[0] + r[1] * r[1]));
+                const dot = eigenvectors[0][0] * eigenvectors[1][0] + eigenvectors[0][1] * eigenvectors[1][1];
+                eigenHtml += '<div style="margin: 6px 0;"><strong>(a) 第1主成分（\\(\\lambda_1\\)）：</strong></div>';
+                eigenHtml += `$$\\begin{pmatrix} ${f(ca - lam[0])} & ${f(cb)} \\\\ ${f(cb)} & ${f(cd - lam[0])} \\end{pmatrix}\\begin{pmatrix} x \\\\ y \\end{pmatrix} = \\begin{pmatrix} 0 \\\\ 0 \\end{pmatrix}$$`;
+                eigenHtml += `1行目：\\(${f(ca - lam[0])}\\,x + ${f(cb)}\\,y = 0\\) より \\(x : y = ${f(cb)} : ${f(lam[0] - ca)}\\)<br>`;
+                eigenHtml += '<span style="font-size: 12px; color: #555;">※ \\(\\lambda\\) は \\(\\det(C-\\lambda I)=0\\) を満たすので、2本の式は同じ内容になり、1行目だけで方向が決まります。</span>';
+                eigenHtml += `$$\\mathbf{v}_1 \\propto \\begin{pmatrix} ${f(raw[0][0])} \\\\ ${f(raw[0][1])} \\end{pmatrix},\\quad \\|\\cdot\\| = ${f(nrm[0])} \\;\\Rightarrow\\; \\mathbf{v}_1 = \\frac{1}{${f(nrm[0])}}\\begin{pmatrix} ${f(raw[0][0])} \\\\ ${f(raw[0][1])} \\end{pmatrix} = \\begin{pmatrix} ${f(eigenvectors[0][0])} \\\\ ${f(eigenvectors[0][1])} \\end{pmatrix}$$`;
+                eigenHtml += '<div style="margin: 6px 0;"><strong>(b) 第2主成分（\\(\\lambda_2\\)）：</strong>同様に \\(\\lambda_2\\) を代入する</div>';
+                eigenHtml += `$$x : y = ${f(cb)} : ${f(lam[1] - ca)} \\;\\Rightarrow\\; \\mathbf{v}_2 = \\frac{1}{${f(nrm[1])}}\\begin{pmatrix} ${f(raw[1][0])} \\\\ ${f(raw[1][1])} \\end{pmatrix} = \\begin{pmatrix} ${f(eigenvectors[1][0])} \\\\ ${f(eigenvectors[1][1])} \\end{pmatrix}$$`;
+                eigenHtml += '<div style="margin: 6px 0;"><strong>(c) 確認：</strong>長さは 1、2つのベクトルは直交する（共分散行列は対称なので、異なる固有値の固有ベクトルは必ず直交）</div>';
+                eigenHtml += `$$\\mathbf{v}_1\\cdot\\mathbf{v}_2 = (${f(eigenvectors[0][0])})(${f(eigenvectors[1][0])}) + (${f(eigenvectors[0][1])})(${f(eigenvectors[1][1])}) \\approx ${Math.abs(dot) < 0.0005 ? '0' : dot.toFixed(4)}$$`;
+                eigenHtml += '<span style="font-size: 12px; color: #555;">※ \\(-\\mathbf{v}\\) も固有ベクトルなので、向き（符号）は一意には決まりません。ここでは上の式の向きをそのまま使っています。</span>';
+            } else {
+                eigenHtml += '共分散が 0 のとき、固有ベクトルは座標軸の方向（\\((1,0)^T\\) と \\((0,1)^T\\)）になります。';
+            }
+            eigenHtml += '</div>';
+
             eigenHtml += '</div>';
             
             // 主成分ベクトルと固有値の関係を追加
