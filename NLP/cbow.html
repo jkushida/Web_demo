@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>CBOW実験室 | 自然言語処理2026</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261209-terms">
+  <link rel="stylesheet" href="style.css?v=20261209-b">
   <style>
     .data-recipe{margin-top:32px;padding-top:24px;border-top:1px solid #ccd9d5;max-width:100%;line-height:1.85}
     .data-recipe h2{font-size:22px}.data-recipe h3{font-size:17px;margin:0 0 8px}
@@ -14,8 +14,8 @@
     .data-recipe pre{font-size:14px;line-height:1.8;background:#eff5f2;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
   </style>
   <script defer src="vendor/lucide.min.js"></script>
-  <script defer src="cbow-engine.js?v=20261209-terms"></script>
-  <script defer src="app.js?v=20261209-terms"></script>
+  <script defer src="cbow-engine.js?v=20261209-b"></script>
+  <script defer src="app.js?v=20261209-b"></script>
 </head>
 <body>
 <header class="app-header">
@@ -62,7 +62,7 @@
     <section id="panel-data" role="tabpanel" aria-labelledby="tab-data">
       <div class="panel-heading"><h2>単語 → ID → コンテキストとターゲット</h2><span class="legend"><b class="context-key"></b>コンテキスト（入力） <b class="target-key"></b>ターゲット（正解） <b class="edge-key"></b>点線：端の語（ターゲットにしない）</span></div>
       <p class="token-hint">単語をクリックすると、その語がターゲットになる（両隣がコンテキスト）。点線の語は端なので選べない。</p><div id="tokens" class="tokens" aria-label="文章内の単語とID"></div>
-      <div class="corpus-line"><code>corpus =</code><code id="corpus"></code></div>
+      <p class="token-hint">文章を単語 ID の列にしたもの（上の単語の ID を、左から順に並べる）：</p><div class="corpus-line"><code>corpus =</code><code id="corpus"></code></div>
       <p class="sample-count-note"><strong>学習データ数 N = <span id="sample-count-detail">6</span>組</strong><span id="sample-count-reason">8語のうち、両端の2語を除いた6語をターゲットにする。</span></p>
       <div class="data-grid"><section><h3>語彙表 <code>word_to_id</code></h3><div id="vocab-table" class="table-scroll"></div></section><section><h3>学習データ（<code>contexts</code> と <code>target</code>）</h3><div id="examples-table" class="table-scroll"></div><p class="table-note">1行が学習データ1件。</p><p class="key-point"><span><strong>正解（ターゲット）は、文章の中の語をそのまま使う。人が正解を付ける必要はない。</strong><br>このような学習を<strong>自己教師あり学習</strong>と呼ぶ。</span></p></section></div>
       <p class="concept-line">ターゲットを入力から外し、左右の語（コンテキスト）だけで予測する。</p>
@@ -114,7 +114,7 @@ w_out -= learning_rate * grad_w_out</pre><div id="output-matrix" class="table-sc
       <div class="panel-heading"><div><h2>学習済みの重みでターゲットを予測する</h2><p class="field-note">ここでは <code>W_in</code> と <code>W_out</code> を更新しない。コンテキストを入力し、ターゲットごとの確率だけを読む。</p></div><span class="inference-badge">重みを固定</span></div>
       <div class="inference-grid">
         <section class="inference-input">
-          <h3>コンテキストを選ぶ</h3><p class="token-hint">左の語と右の語を、それぞれクリックで選ぶ。文章にない組み合わせも試せる。</p>
+          <h3>コンテキストを選ぶ</h3><p class="token-hint">左の語と右の語を、それぞれクリックで選ぶ。</p><ul class="try-list"><li>学習後に試す例 ①：you を hello に替える（分散表現が似た語は、同じ予測になる）</li><li>学習後に試す例 ②：左右を入れ替える（平均するので、順番は区別されない）</li></ul>
           <div class="inference-pick"><h4>左の語</h4><div id="inference-left-buttons" class="tokens" aria-label="左のコンテキスト"></div><h4>右の語</h4><div id="inference-right-buttons" class="tokens" aria-label="右のコンテキスト"></div><select id="inference-left" hidden aria-hidden="true" tabindex="-1"></select><select id="inference-right" hidden aria-hidden="true" tabindex="-1"></select></div>
           <div class="inference-path"><span id="inference-equation"></span><span>→</span><code>h = (W_in[left] + W_in[right]) / 2</code><span>→</span><code>softmax(h @ W_out)</code></div>
           <div class="inference-vector"><span class="hid">中間層 h</span><div id="inference-hidden" class="vector-values"></div></div>

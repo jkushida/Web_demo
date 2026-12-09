@@ -395,7 +395,7 @@ function renderNetwork() {
   text(864,mid-25,"Softmax",20);text(864,mid+13,"→",36);
   parts.push(`<text x="96" y="${height-52}" text-anchor="start" font-size="17" fill="#233b38">入力層：左右のコンテキスト。<tspan font-weight="700" fill="#087d79">上と下の W_in は同じ行列</tspan>（2つの入力で共有）</text>`);
   parts.push(`<text x="96" y="${height-24}" text-anchor="start" font-size="17" font-weight="700" fill="#087d79">W_in の各行が、その単語の分散表現</text>`);
-  text(540,hiddenTop+h*row+15,`中間層 h（1 × ${h}）`,17,"#b85c00");text(540,hiddenTop+h*row+40,"(左 + 右) / 2",15,"#b85c00");
+  text(540,hiddenTop+h*row+15,`中間層 h（1 × ${h}）`,17,"#b85c00");text(540,hiddenTop+h*row+38,"コンテキスト2語の",14,"#b85c00");text(540,hiddenTop+h*row+57,"分散表現の平均",14,"#b85c00");
   parts.push(`<text x="768" y="${outTop+v*row+15}" text-anchor="middle" font-size="17" fill="#233b38">スコア（1 × ${vocT(v)}）</text>`);text(995,outTop+v*row+15,"予測確率（棒の長さ）");text(1152,outTop+v*row+15,"正解ラベル");
   parts.push(`<g class="net-node" data-node="loss" tabindex="0" role="button" aria-label="損失の計算式">`);text(1055,outTop+v*row+65,`交差エントロピー損失 = ${fmt(s.sampleLoss,4)}`,18,"#bb405f");parts.push("</g>");
   svg.innerHTML = parts.join("");
