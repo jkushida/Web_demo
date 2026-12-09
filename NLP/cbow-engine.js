@@ -36,7 +36,7 @@
   class Experiment {
     constructor(text, hidden) {
       if (typeof text !== "string" || text.length > 4000) throw new Error("文章は4000文字以内で入力");
-      if (![2, 3, 5, 8].includes(hidden)) throw new Error("埋め込み次元は2・3・5・8から選択");
+      if (![2, 3, 5, 8].includes(hidden)) throw new Error("中間層のニューロン数は2・3・5・8から選択");
       this.text = text.trim().replace(/\s+/g, " ");
       if (!this.text) throw new Error("文章を入力");
       const tokens = this.text.toLowerCase().replace(/\./g, " .").split(/\s+/).filter(Boolean);
