@@ -247,6 +247,7 @@ function renderVectors() {
   const mode = $("vector-mode").value;
   const matrix = mode === "initial" ? s.initialIn : mode === "delta" ? s.wIn.map((row,i)=>row.map((v,j)=>v-s.initialIn[i][j])) : s.wIn;
   const query = Number($("query").value);
+  $("vectors-dim-note").innerHTML = `行：単語（W_in の各行）　列 d0〜d${s.hidden-1}：分散表現の次元。<strong>次元の数 ＝ 中間層の数 H ＝ ${s.hidden}</strong>`;
   $("vectors-table").innerHTML = matrixHTML(matrix,s.vocab,Array.from({length:s.hidden},(_,i)=>`d${i}`),[query],true);
   const norm = (vector)=>Math.sqrt(vector.reduce((sum,v)=>sum+v*v,0));
   const q = s.wIn[query];
@@ -370,8 +371,11 @@ function renderNetwork() {
     // 列の名前（上）と行の名前（左）
     cols.forEach((c,ci) => { if (c !== null) parts.push(`<text x="${x0+ci*cw+cw-5}" y="${y0-8}" text-anchor="end" font-size="12.5" fill="${hotCols.includes(c)?hotColor:hidAxis==="col"?"#b85c00":"#7c8b86"}" ${hotCols.includes(c)?'font-weight="700"':""}>${escapeHTML(short(colNames[c]))}</text>`); });
     if (rowNames) rows.forEach((r,ri) => { if (r !== null) parts.push(`<text x="${x0-15}" y="${y0+ri*rh+12}" text-anchor="end" font-size="12.5" fill="${hotRows.includes(r)?hotColor:hidAxis==="row"?"#b85c00":"#7c8b86"}" ${hotRows.includes(r)?'font-weight="700"':""}>${escapeHTML(short(rowNames[r]))}</text>`); });
+    // 強調は行・列ごとに1本の横長（縦長）の帯で囲む。⋯ ⋮ も帯の中に入る
+    rows.forEach((r,ri) => { if (r !== null) parts.push(`<rect class="mband" data-m="${mid_}" data-r="${r}" x="${x0+1}" y="${y0+ri*rh}" width="${w-2}" height="${rh}" rx="3"/>`); });
+    cols.forEach((c,ci) => { if (c !== null) parts.push(`<rect class="mband" data-m="${mid_}" data-c="${c}" x="${x0+ci*cw+1}" y="${y0}" width="${cw-2}" height="${hh}" rx="3"/>`); });
     rows.forEach((r,ri) => cols.forEach((c,ci) => {
-      const hot = r !== null && c !== null && (hotRows.includes(r) || hotCols.includes(c));
+      const hot = (r !== null && hotRows.includes(r)) || (c !== null && hotCols.includes(c));
       const value = r === null ? "⋮" : c === null ? "⋯" : fmt(M[r][c],2);
       if (r !== null && c !== null) parts.push(`<g class="mcell" data-m="${mid_}" data-r="${r}" data-c="${c}"><rect class="cell-bg" x="${x0+ci*cw+1}" y="${y0+ri*rh}" width="${cw-2}" height="${rh}" rx="3"/>`);
       parts.push(`<text x="${r===null||c===null?x0+ci*cw+cw/2:x0+ci*cw+cw-5}" y="${y0+ri*rh+12}" text-anchor="${r===null||c===null?"middle":"end"}" font-size="${!rowNames && cols.length > 3 ? 10 : 12}" ${mono} ${hot?`font-weight="700" fill="${hotColor}"`:'fill="#53635e"'}>${value}</text>`);
@@ -472,7 +476,7 @@ function netTipEdges(key) {
   svg.classList.toggle("net-focus", !!key);
   svg.querySelectorAll(".edge.hot").forEach((e) => e.classList.remove("hot"));
   svg.querySelectorAll(".net-node.on").forEach((e) => e.classList.remove("on"));
-  svg.querySelectorAll(".mcell.hot,.mcell.soft").forEach((e) => e.classList.remove("hot","soft"));
+  svg.querySelectorAll(".mcell.hot,.mcell.soft,.mband.hot").forEach((e) => e.classList.remove("hot","soft"));
   if (!key) return;
   svg.querySelector(`.net-node[data-node="${key}"]`)?.classList.add("on");
   const [left, right] = state.contexts[state.selected];
@@ -480,10 +484,10 @@ function netTipEdges(key) {
     // 中間層の丸は全部まとめて強調する。取り出す行（左の語・右の語）からの線を濃くし、行列のその行を黄色にする
     svg.querySelectorAll(".net-node.hid").forEach((e) => e.classList.add("on"));
     svg.querySelectorAll(`.edge[data-b="0"][data-i="${left}"], .edge[data-b="1"][data-i="${right}"]`).forEach((e) => e.classList.add("hot"));
-    svg.querySelectorAll(`.mcell[data-m="in0"][data-r="${left}"], .mcell[data-m="in1"][data-r="${right}"]`).forEach((e) => e.classList.add("hot"));
+    svg.querySelectorAll(`.mcell[data-m="in0"][data-r="${left}"], .mcell[data-m="in1"][data-r="${right}"], .mband[data-m="in0"][data-r="${left}"], .mband[data-m="in1"][data-r="${right}"]`).forEach((e) => e.classList.add("hot"));
   } else if (key.startsWith("s-")) {
     svg.querySelectorAll(`.edge[data-k="${key.slice(2)}"]`).forEach((e) => e.classList.add("hot"));
-    svg.querySelectorAll(`.mcell[data-m="out"][data-c="${key.slice(2)}"]`).forEach((e) => e.classList.add("hot"));
+    svg.querySelectorAll(`.mcell[data-m="out"][data-c="${key.slice(2)}"], .mband[data-m="out"][data-c="${key.slice(2)}"]`).forEach((e) => e.classList.add("hot"));
   }
 }
 function placeNetTip() {

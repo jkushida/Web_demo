@@ -37,7 +37,7 @@ body[data-tab=data] .dim-model{display:none}body[data-tab=data] .dimensions{grid
 #network-svg .net-node.hid:hover circle,#network-svg .net-node.hid:focus-visible circle,#network-svg .net-node.hid.on circle{stroke:#8a4500;stroke-width:3.5}
 .dimensions strong span.hid{display:inline;font-size:inherit;font-weight:inherit;color:var(--hid)}
 .key-point{display:flex;gap:12px;align-items:flex-start;margin:14px 0 0;padding:12px 14px;background:var(--red-light);border:1px solid #dd9ca8;border-left:5px solid var(--red);border-radius:5px;font-size:15px;line-height:1.7}.key-point strong{color:var(--red)}
-#network-svg .cell-bg{fill:none;stroke:none}#network-svg .mcell.soft .cell-bg{fill:#fff0b3}#network-svg .mcell.hot .cell-bg{fill:#ffd24d}
+#network-svg .cell-bg{fill:none;stroke:none}#network-svg .mcell.soft .cell-bg{fill:#fff0b3}#network-svg .mcell.hot .cell-bg{fill:none}#network-svg .mband{fill:none;stroke:none}#network-svg .mband.hot{fill:#ffd24d}
 .net-tip .tip-hl{background:#fff0b3;border-radius:4px;padding:4px 5px}.net-tip .tip-eq{line-height:2.2}
 .net-tip .tip-hl.strong{background:#ffd24d;box-shadow:inset 0 0 0 1px #b85c00}
 .net-tip .tip-step{border-left:3px solid var(--teal);background:#f3f8f6;padding:6px 10px;margin:6px 0;font-size:13px}.net-tip .tip-one{color:var(--teal)}
