@@ -61,9 +61,9 @@
     <h2 id="tab-title" class="tab-title">学習データ：文章からコンテキストとターゲットを作る</h2>
     <section class="sample-strip"><div><span class="eyebrow">選択中の学習例</span><div id="sample-equation" class="sample-equation"></div></div><div class="sample-controls"><button id="previous" class="icon-button" title="前の学習例" aria-label="前の学習例"><i data-lucide="chevron-left"></i></button><select id="sample" aria-label="学習例"></select><button id="next" class="icon-button" title="次の学習例" aria-label="次の学習例"><i data-lucide="chevron-right"></i></button></div></section>
     <section id="panel-data" role="tabpanel" aria-labelledby="tab-data">
-      <div class="panel-heading"><h2>単語 → ID → コンテキストとターゲット</h2><span class="legend"><b class="context-key"></b>コンテキスト（入力） <b class="target-key"></b>ターゲット（正解） <b class="edge-key"></b>点線：端の語（ターゲットにしない）</span></div>
-      <p class="token-hint">単語をクリックすると、その語がターゲットになる（両隣がコンテキスト）。点線の語は端なので選べない。</p><div id="tokens" class="tokens" aria-label="文章内の単語とID"></div>
-      <p class="token-hint">文章を単語 ID の列にしたもの（上の単語の ID を、左から順に並べる）：</p><div class="corpus-line"><code>corpus =</code><code id="corpus"></code></div>
+      <div class="panel-heading"><p class="token-hint">単語をクリックすると、その語がターゲット、両隣がコンテキストになる。</p><span class="legend"><b class="context-key"></b>コンテキスト（入力） <b class="target-key"></b>ターゲット（正解） <b class="edge-key"></b>点線：端の語（選べない）</span></div>
+      <div id="tokens" class="tokens" aria-label="文章内の単語とID"></div>
+      <div class="corpus-line"><code>corpus =</code><code id="corpus"></code><span class="corpus-note">文章全体（コーパス）を単語 ID の列にしたもの</span></div>
       <p class="sample-count-note"><strong>学習データ数 N = <span id="sample-count-detail">6</span>組</strong><span id="sample-count-reason">8語のうち、両端の2語を除いた6語をターゲットにする。</span></p>
       <div class="data-grid"><section><h3>語彙表 <code>word_to_id</code></h3><div id="vocab-table" class="table-scroll"></div></section><section><h3>学習データ（<code>contexts</code> と <code>target</code>）</h3><div id="examples-table" class="table-scroll"></div><p class="table-note">1行が学習データ1件。</p><p class="key-point"><span><strong>正解（ターゲット）は、文章の中の語をそのまま使う。人が正解を付ける必要はない。</strong><br>このような学習を<strong>自己教師あり学習</strong>と呼ぶ。</span></p></section></div>
       <p class="concept-line">ターゲットを入力から外し、左右の語（コンテキスト）だけで予測する。</p>
