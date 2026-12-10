@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>skip-gram実験室 | 自然言語処理2026</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css?v=20261209-b">
+  <style>
+    .data-recipe{margin-top:32px;padding-top:24px;border-top:1px solid #ccd9d5;max-width:100%;line-height:1.85}
+    .data-recipe h2{font-size:22px}.data-recipe h3{font-size:17px;margin:0 0 8px}
+    .data-recipe p{font-size:15px;margin:8px 0;overflow-wrap:anywhere}
+    .data-recipe ol{padding-left:26px}.data-recipe li{padding:16px 0;border-bottom:1px solid #e1e8e5}
+    .data-recipe pre{font-size:14px;line-height:1.8;background:#eff5f2;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+    /* skip-gram：入力はターゲット（赤）、正解はコンテキスト（緑） */
+    .hot-label{color:var(--red)}.hot-cell.on{background:var(--red)}
+    .context-text{color:var(--teal);font-weight:700}
+    .prob-row.ctx-answer .prob-word{color:var(--teal);font-weight:700}
+    .prob-row.ctx-answer .bar-fill{background:var(--teal)}
+    .side-mark{display:inline-block;margin:0 0 0 6px;font-size:11px;font-weight:600;color:var(--teal);white-space:nowrap}
+    .loss-floor{display:flex;justify-content:space-between;gap:8px;font-size:11px;margin-top:4px;color:var(--teal)}
+    .loss-floor strong{font-size:12px}
+    .inference-pick h4{color:var(--red)}
+    .sample-loss-parts{font-size:13px;line-height:1.7;margin:6px 0 0}
+  </style>
+  <script defer src="vendor/lucide.min.js"></script>
+  <script defer src="skipgram-engine.js?v=20261210-a"></script>
+  <script defer src="skipgram-app.js?v=20261210-a"></script>
+</head>
+<body>
+<header class="app-header">
+  <div class="brand"><i data-lucide="network" aria-hidden="true"></i><div><span class="eyebrow">自然言語処理2026 · 第11回</span><h1>skip-gram実験室</h1></div></div>
+  <div class="header-right"><a class="top-link" href="index.html"><i data-lucide="home"></i>NLP TOP</a><a class="icon-button" href="vocabulary_builder.html" title="語彙表を段階的に作る" aria-label="語彙表を段階的に作る"><i data-lucide="list-tree"></i></a><button id="settings-toggle" class="icon-button" title="コーパス・学習設定" aria-label="コーパス・学習設定" aria-expanded="false" aria-controls="settings-panel"><i data-lucide="sliders-horizontal"></i></button><span class="status"><span id="status-dot"></span><span id="status">準備中</span></span></div>
+</header>
+<div class="workspace">
+  <aside class="settings" id="settings-panel">
+    <form id="input-form">
+      <h2><span class="section-no">01</span> 文章から正解を作る</h2>
+      <label for="preset">例文</label>
+      <select id="preset"><option value="textbook">教科書の英文</option><option value="shortEnglish">短い英文・1文</option><option value="parallelEnglish">英文・2文（cat / dog）</option><option value="japanese">日本語・3文（分かち書き済み）</option><option value="shortJapanese">日本語・2文（本 / 音楽）</option><option value="conflict">同じターゲット・異なるコンテキスト</option><option value="custom">自由入力</option></select>
+      <label for="text">コーパス</label>
+      <textarea id="text" rows="4" maxlength="4000" spellcheck="false">You say goodbye and I say hello.</textarea>
+      <p class="field-note" id="input-note">英字は小文字へ変換。ピリオドも1語。</p>
+      <div class="two-settings"><div><label for="hidden" class="hid">中間層の数 H</label><select id="hidden"><option>2</option><option selected>3</option><option>5</option><option>8</option></select></div><div><label>窓幅</label><div class="fixed-value">左右1語</div></div></div>
+      <button type="button" id="apply" class="primary full"><i data-lucide="check"></i>文章・次元を適用</button>
+      <p id="dirty" class="field-note" hidden>変更は未適用。適用時に重みを初期化。</p>
+    </form>
+    <section class="training-settings">
+      <h2><span class="section-no">02</span> 予測して重みを更新</h2>
+      <label for="rate">学習率 η <output id="rate-value">1.00</output></label>
+      <input id="rate" type="range" min="0.05" max="2" step="0.05" value="1">
+      <div class="training-buttons"><button id="step" title="全学習例で1回更新"><i data-lucide="step-forward"></i>1回</button><button id="train" class="primary"><i data-lucide="play"></i>連続学習</button><button id="reset" class="icon-button" title="重みを初期化（同じ乱数）" aria-label="重みを初期化"><i data-lucide="rotate-ccw"></i></button></div>
+      <div class="epoch"><span>重み更新</span><strong id="epoch">0</strong><span>回</span></div>
+      <div class="loss-heading"><span>全学習例の平均損失</span><strong id="mean-loss">—</strong></div>
+      <div class="loss-floor"><span>この文章での下限（点線）</span><strong id="loss-floor">—</strong></div>
+      <canvas id="loss-chart" aria-label="平均損失の推移" role="img"></canvas>
+      <div class="chart-legend"><span>0回</span><span id="chart-end">0回</span></div>
+      <p class="field-note">全件一括のSGD。連続学習は1000回で停止。損失は左右2語分の和なので、0 には近づかない。</p>
+    </section>
+    <div class="scope-note"><i data-lucide="info"></i><p>小さなコーパスでの学習実験。訓練時の損失低下だけでは、未知の文への性能は分からない。</p></div>
+  </aside>
+  <main>
+    <div id="error" role="alert" hidden></div>
+    <section class="dimensions" aria-label="モデルの形状">
+      <div><span>語彙数 V</span><strong id="vocab-size">7</strong><small>文章に含まれる異なり語数</small></div>
+      <div><span>学習データ数 N</span><strong id="sample-count">6</strong><small id="sample-count-formula">両端の2語を除く6語</small></div>
+      <div class="dim-model"><span>中間層の数 H</span><strong id="hidden-size">3</strong><small>＝ 分散表現の次元</small></div>
+      <div class="dim-model"><span>入力側の重み W_in</span><strong id="shape-in">(7, 3)</strong><small>語彙数 × 中間層の数</small></div>
+      <div class="dim-model"><span>出力側の重み W_out</span><strong id="shape-out">(3, 7)</strong><small>中間層の数 × 語彙数</small></div>
+    </section>
+    <nav class="tabs" role="tablist" aria-label="実験の表示"><button role="tab" id="tab-data" aria-controls="panel-data" aria-selected="true" data-tab="data"><span class="tab-no">①</span><span class="tab-name">学習データ</span></button><button role="tab" id="tab-network" aria-controls="panel-network" aria-selected="false" data-tab="network"><span class="tab-no">②</span><span class="tab-name">ネットワーク図</span></button><button role="tab" id="tab-model" aria-controls="panel-model" aria-selected="false" data-tab="model"><span class="tab-no">③</span><span class="tab-name">順伝播と損失</span></button><button role="tab" id="tab-inference" aria-controls="panel-inference" aria-selected="false" data-tab="inference"><span class="tab-no">④</span><span class="tab-name">予測を試す</span></button><button role="tab" id="tab-vectors" aria-controls="panel-vectors" aria-selected="false" data-tab="vectors"><span class="tab-no">⑤</span><span class="tab-name">分散表現</span></button></nav>
+    <h2 id="tab-title" class="tab-title">学習データ：文章からターゲットとコンテキストを作る</h2>
+    <section class="sample-strip"><div><span class="eyebrow">選択中の学習例</span><div id="sample-equation" class="sample-equation"></div></div><div class="sample-controls"><button id="previous" class="icon-button" title="前の学習例" aria-label="前の学習例"><i data-lucide="chevron-left"></i></button><select id="sample" aria-label="学習例"></select><button id="next" class="icon-button" title="次の学習例" aria-label="次の学習例"><i data-lucide="chevron-right"></i></button></div></section>
+    <section id="panel-data" role="tabpanel" aria-labelledby="tab-data">
+      <div class="panel-heading"><p class="token-hint">単語をクリックすると、その語がターゲット、両隣がコンテキストになる。</p><span class="legend"><b class="target-key"></b>ターゲット（入力） <b class="context-key"></b>コンテキスト（正解） <b class="edge-key"></b>点線：端の語（選べない）</span></div>
+      <div id="tokens" class="tokens" aria-label="文章内の単語とID"></div>
+      <div class="corpus-line"><code>corpus =</code><code id="corpus"></code><span class="corpus-note">文章全体（コーパス）を単語 ID の列にしたもの</span></div>
+      <p class="sample-count-note"><strong>学習データ数 N = <span id="sample-count-detail">6</span>組</strong><span id="sample-count-reason">8語のうち、両端の2語を除いた6語をターゲットにする。</span></p>
+      <div class="data-grid"><section><h3>語彙表 <code>word_to_id</code></h3><div id="vocab-table" class="table-scroll"></div></section><section><h3>学習データ（<code>target</code> と <code>contexts</code>）</h3><div id="examples-table" class="table-scroll"></div><p class="table-note">1行が学習データ1件。1件につき、正解は左右の2語。</p><p class="key-point"><span><strong>正解（コンテキスト）は、文章の中の語をそのまま使う。人が正解を付ける必要はない。</strong><br>このような学習を<strong>自己教師あり学習</strong>と呼ぶ。</span></p></section></div>
+      <p class="concept-line">ターゲット1語を入力にして、左右の語（コンテキスト）を予測する。CBOW（Continuous Bag-of-Words）とは、入力と正解が逆。学習データの組そのものは CBOW と同じ。</p>
+      <section class="data-recipe" aria-labelledby="recipe-title">
+        <h2 id="recipe-title">文章から学習データを作る手順</h2>
+        <p>以下は初期例文 <code>You say goodbye and I say hello.</code> での作成例。入力文を変更しても、同じ手順で上の表を作る。</p>
+        <ol>
+          <li><h3>小文字にそろえ、単語に分割する</h3><p>英字を小文字に変換し、ピリオドの前に空白を入れてから空白で分割する。ピリオドも1語として扱う。</p><pre>you | say | goodbye | and | i | say | hello | .</pre><p>日本語の入力例は分かち書き済み。この画面では形態素解析を行わない。</p></li>
+          <li><h3>初めて現れた語にIDを割り当てる</h3><p><code>you → 0</code>、<code>say → 1</code>、<code>goodbye → 2</code> …と、出現順に登録する。2回目の <code>say</code> にも同じIDの1を使う。文章は8語で、異なる語は7種類になる。</p></li>
+          <li><h3>文章を単語ID列 corpus に置き換える</h3><pre>corpus = [0, 1, 2, 3, 4, 1, 5, 6]</pre><p>「位置」は文章中の何番目か、「ID」はどの単語かを表す。例えば位置5の <code>say</code> のIDは1。IDの大小は意味の近さを表さない。</p></li>
+          <li><h3>ターゲットを入力にし、左右1語を正解にする</h3><p>位置1の <code>say</code> をターゲット（入力）にすると、左の <code>you</code> と右の <code>goodbye</code> がコンテキスト（正解）になる。窓幅1は、左右それぞれ1語という意味。</p><pre>入力 target[0]   = 1       # say
+正解 contexts[0] = [0, 2]  # you, goodbye</pre></li>
+          <li><h3>中心位置を1つずつ右にずらす</h3><p>次は <code>goodbye → say, and</code>。同様に末尾まで進める。先頭と末尾は左右の語がそろわないためターゲットにしない。8語から <code>8 − 2 = 6</code> 個の学習例を作る。配列の中身は CBOW と同じで、入力と正解の役割だけが入れ替わる。</p><pre>target   = [1, 2, 3, 4, 1, 5]
+contexts = [[0,2], [1,3], [2,4], [3,1], [4,5], [1,6]]</pre></li>
+          <li><h3>skip-gramへ渡すone-hot表現を作る</h3><p>語彙数7に合わせた長さ7の配列を用意し、その単語のIDの位置だけを1にする。ターゲットと、正解の2語をこの表現に変換してモデルへ渡す。</p><pre>入力　say     (ID 1) → [0, 1, 0, 0, 0, 0, 0]
+正解　you     (ID 0) → [1, 0, 0, 0, 0, 0, 0]
+正解　goodbye (ID 2) → [0, 0, 1, 0, 0, 0, 0]</pre><p>正解は元の文章の左右の語から作れる。CBOW と同じく、skip-gram も自己教師あり学習。「③ 順伝播と損失」タブで、ターゲットから左右の語を予測する処理を確認する。</p></li>
+        </ol>
+      </section>
+    </section>
+    <section id="panel-network" role="tabpanel" aria-labelledby="tab-network" hidden>
+      <p>入力はターゲット1語の one-hot。W_in から取り出した1行が中間層 h になり、全語彙のスコアから確率を求める。出力の確率分布は1つで、左の正解・右の正解の両方と比べる。</p>
+      <div class="panel-heading"><p class="token-hint">単語をクリックすると、その語がターゲット、両隣がコンテキストになる。図の入力と数値も切り替わる。</p><span class="legend"><b class="target-key"></b>ターゲット（入力） <b class="context-key"></b>コンテキスト（正解） <b class="edge-key"></b>点線：端の語（選べない）</span></div>
+      <div id="network-tokens" class="tokens" aria-label="文章内の単語とID（ターゲットの切り替え）"></div><div style="overflow-x:auto;width:100%"><svg id="network-svg" role="img" aria-label="入力1本から重み、中間層、出力、Softmax、左右2つの正解へ進むskip-gramネットワーク" style="display:block;width:100%;min-width:1000px"></svg></div>
+      <p><strong>中間層・スコア・予測確率の丸と損失は、マウスを乗せると計算式を表示する（クリックで固定）。</strong>丸の中の数値は現在の学習例の計算値。赤は入力で 1 となる位置（ターゲット）、<span class="hid">橙は中間層</span>、<span class="voc">青は語彙数</span>、緑は正解の語（コンテキスト）。（ ）は重みの行列で、線1本が成分1つに対応する。W_in は行が単語（語彙数）、列が中間層のニューロン。入力・中間層・スコアは、式では行ベクトル（1 × 7 など）で、行列の左から掛ける。図では丸を縦に並べて描いている。<strong>W_in の各行が、その単語の分散表現</strong>（学習を進めた後の値）。W_out はその逆で、行が中間層、列が単語。W_in の赤の行はターゲットの語の行（中間層へ取り出される行）、W_out の緑の列はコンテキストの語の列。正解ラベルは左と右の2列あり、どちらも同じSoftmaxの出力と比較して損失を求める。</p>
+    </section>
+    <section id="panel-model" role="tabpanel" aria-labelledby="tab-model" hidden>
+      <div class="panel-heading"><p class="token-hint">単語をクリックすると、その語がターゲット、両隣がコンテキストになる。下の計算も切り替わる。</p><span class="legend"><b class="target-key"></b>ターゲット（入力） <b class="context-key"></b>コンテキスト（正解） <b class="edge-key"></b>点線：端の語（選べない）</span></div>
+      <div id="model-tokens" class="tokens" aria-label="文章内の単語とID（ターゲットの切り替え）"></div>
+      <div class="model-grid"><section class="computation">
+        <div class="panel-heading"><h2>ターゲットから中間層 h を作る</h2></div>
+        <div id="one-hot"></div>
+        <div id="lookup-equation" class="lookup-equation"></div>
+        <div class="matrix-heading"><h3>W_in <span id="matrix-shape"></span></h3><span class="matrix-note">黄色の行：取り出す1語の行</span></div>
+        <div id="input-matrix" class="table-scroll matrix-scroll"></div>
+        <div class="average"><code class="hid">h = W_in[t]（平均しない）</code><div id="average-vector" class="vector-values"></div></div>
+        <div class="score-formula"><code>score = h @ W_out</code><span>→</span><code>p = softmax(score)</code></div>
+      </section><section class="prediction"><h2>語彙全体からコンテキストを予測</h2><div id="probabilities"></div><div class="prediction-result" id="prediction-result"></div><div class="sample-loss"><code>L = −log p(左) − log p(右)</code><strong id="sample-loss">—</strong></div><p id="loss-parts" class="sample-loss-parts"></p><p class="field-note">バーは現在の確率、縦線は学習前の確率。緑が正解の語（左・右）。</p></section></div>
+      <div id="ambiguity" class="notice" hidden></div>
+      <details class="math-details"><summary>対応するコードと W_out</summary><pre>h = target @ w_in
+score = h @ w_out
+probability = softmax(score)
+loss = cross_entropy(probability, contexts[:, 0]) + cross_entropy(probability, contexts[:, 1])
+d_score = (2 * probability - contexts[:, 0] - contexts[:, 1]) / batch_size
+w_in -= learning_rate * grad_w_in
+w_out -= learning_rate * grad_w_out</pre><div id="output-matrix" class="table-scroll"></div></details>
+    </section>
+    <section id="panel-inference" role="tabpanel" aria-labelledby="tab-inference" hidden>
+      <div class="panel-heading"><div><p class="field-note">ここでは <code>W_in</code> と <code>W_out</code> を更新しない。ターゲットを入力し、周りに来る語（コンテキスト）の確率だけを読む。</p></div><span class="inference-badge">重みを固定</span></div>
+      <div class="inference-grid">
+        <section class="inference-input">
+          <h3>ターゲットを選ぶ</h3><p class="token-hint">入力する語を、クリックで1つ選ぶ。</p><ul class="try-list"><li>学習後に試す例 ①：say を選ぶ（隣に来た語が多いので、確率が分かれる）</li><li>学習後に試す例 ②：goodbye と i を比べる（隣の語が同じ say・and なので、同じ予測になる）</li></ul>
+          <div class="inference-pick"><h4>ターゲット</h4><div id="inference-word-buttons" class="tokens" aria-label="入力するターゲット"></div><select id="inference-word" hidden aria-hidden="true" tabindex="-1"></select></div>
+          <div class="inference-path"><span id="inference-equation"></span><span>→</span><code>h = W_in[target]</code><span>→</span><code>softmax(h @ W_out)</code></div>
+          <div class="inference-vector"><span class="hid">中間層 h</span><div id="inference-hidden" class="vector-values"></div></div>
+          <p id="inference-result" class="inference-result" aria-live="polite"></p>
+          <p class="field-note">出力の確率分布は1つだけ。左に来る語と右に来る語は区別されない。</p>
+        </section>
+        <section class="inference-output">
+          <h3>コンテキストの予測確率</h3>
+          <div id="inference-probabilities"></div>
+        </section>
+      </div>
+      <aside id="window-note" class="notice" hidden></aside>
+    </section>
+    <section id="panel-vectors" role="tabpanel" aria-labelledby="tab-vectors" hidden>
+      <div class="vector-grid"><section><div class="view-controls"><label for="vector-mode">表示する値</label><select id="vector-mode"><option value="current">現在の重み</option><option value="initial">学習前の重み</option><option value="delta">学習による変化量</option></select></div><p id="vectors-dim-note" class="token-hint"></p><div id="vectors-table" class="table-scroll"></div></section><section class="similarity"><h3>ベクトルの向きの近さ</h3><label for="query">比較の基準となる語</label><select id="query"></select><div id="similarities"></div><code>cos(x, y) = x·y / (‖x‖‖y‖)</code><p class="field-note">類似度は現在の W_in から計算。小さな例文では、意味の近さより、周りの語の偏りが強く現れる。</p></section></div>
+    </section>
+    <p><a class="top-link" href="cbow.html"><i data-lucide="arrow-left"></i>前へ：CBOW実験室</a>　<a class="top-link" href="cbow-improved.html"><i data-lucide="zap"></i>次へ：通常CBOWから改良CBOWへ</a></p>
+    <footer><span>skip-gram · バイアスなし · 左右のコンテキストは同じ確率分布から予測する</span><span id="accuracy">—</span></footer>
+  </main>
+</div>
+</body>
+</html>

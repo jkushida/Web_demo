@@ -45,6 +45,7 @@
         <div class="map-route"><span class="map-branch" aria-hidden="true">├</span><div class="map-steps"><a href="cooccurrence.html">共起行列</a><span class="map-arrow" aria-hidden="true">→</span><a href="ppmi-svd.html">PPMI</a><span class="map-arrow" aria-hidden="true">→</span><a href="ppmi-svd.html">SVD</a></div><strong class="map-target">「単語」を表す</strong></div>
         <div class="map-after"><i data-lucide="corner-down-right" aria-hidden="true"></i><a href="ptb-similarity.html">PTBで単語の類似度を調べる</a><small>縮小版300語の結果を確認</small></div>
         <div class="map-route"><span class="map-branch" aria-hidden="true">├</span><div class="map-steps"><a href="cbow.html">通常CBOW</a><span class="map-arrow" aria-hidden="true">→</span><a href="cbow-improved.html">改良CBOW</a></div><strong class="map-target">「単語」を表す</strong></div>
+        <div class="map-route"><span class="map-branch" aria-hidden="true">├</span><div class="map-steps"><a href="skipgram.html">skip-gram</a></div><strong class="map-target">「単語」を表す</strong></div>
         <div class="map-after"><i data-lucide="corner-down-right" aria-hidden="true"></i><a href="word-vector-space.html">学習済み単語ベクトルを調べる</a><small>別の大規模コーパスで学習したモデル</small></div>
         <div class="map-route"><span class="map-branch" aria-hidden="true">└</span><div class="map-steps"><a href="cbow-to-rnn.html">RNN言語モデル</a><span class="map-arrow" aria-hidden="true">→</span><a href="rnn-bptt.html">BPTTで学習</a><span class="map-arrow" aria-hidden="true">→</span><a href="lstm-memory.html">LSTMの記憶</a><span class="map-arrow" aria-hidden="true">→</span><a href="gradient-memory.html">勾配消失</a><span class="map-arrow" aria-hidden="true">→</span><a href="text-generation.html">文章生成</a><span class="map-arrow" aria-hidden="true">→</span><a href="attention.html">Attention</a></div><strong class="map-target">モデルを学び使う</strong></div>
       </div>
@@ -96,6 +97,10 @@
       <a class="demo" href="cbow.html">
         <span class="step">04</span><div class="name"><span class="icon"><i data-lucide="network"></i></span><div><h3>CBOWを学習する</h3><span>文脈から中心語を予測</span></div></div>
         <div class="detail"><b>周辺語 → 中心語の予測 → 重み更新</b><p>文章から正解を自動生成し、予測誤差によって単語ベクトルが変化する過程を操作する。</p></div><i class="go" data-lucide="arrow-right"></i>
+      </a>
+      <a class="demo" href="skipgram.html">
+        <span class="step">第11回</span><div class="name"><span class="icon"><i data-lucide="network"></i></span><div><h3>skip-gramを学習する</h3><span>中心語から文脈を予測</span></div></div>
+        <div class="detail"><b>中心語 → 周辺語の予測 → 重み更新</b><p>CBOWと同じ学習データで、入力と正解を逆にする。左右2語を1つの確率分布から予測する過程を操作する。</p></div><i class="go" data-lucide="arrow-right"></i>
       </a>
       <a class="demo" href="cbow-improved.html">
         <span class="step">05</span><div class="name"><span class="icon"><i data-lucide="zap"></i></span><div><h3>通常CBOWから改良CBOWへ</h3><span>入力と出力の計算を効率化</span></div></div>
