@@ -49,3 +49,6 @@ body[data-tab=data] .dim-model{display:none}body[data-tab=data] .dimensions{grid
 :root{--voc:#2a6fb0}.voc,#vocab-size{color:var(--voc)}.dimensions>div:first-child>span{color:var(--voc)}.dimensions strong span.voc{display:inline;font-size:inherit;font-weight:inherit;color:var(--voc)}
 body[data-tab=inference] .sample-strip{display:none}body[data-tab=inference] .tabs{margin-bottom:14px}.try-list{margin:0 0 10px;padding-left:20px;font-size:13px;line-height:1.8;color:var(--ink)}#panel-data .corpus-line{margin-top:0}
 .tab-title{font-size:20px;line-height:1.4;margin:16px 0 4px}
+.panel-heading .token-hint{margin:0}.corpus-line{align-items:baseline}.corpus-note{font-size:13px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.sample-strip>div:first-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}.sample-strip .eyebrow{font-size:15px;margin:0;color:#6b3fa0;font-weight:700}
+.sample-strip .sample-equation{display:inline-block;padding:4px 14px;border:1px solid #b9cece;border-radius:6px;background:#fff}

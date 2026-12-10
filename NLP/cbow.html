@@ -85,13 +85,14 @@ say     (ID 1) → [0, 1, 0, 0, 0, 0, 0]</pre><p>正解は元の文章のター�
       </section>
     </section>
     <section id="panel-network" role="tabpanel" aria-labelledby="tab-network" hidden>
-      <h2>通常CBOWのネットワーク構造</h2>
       <p>左右のone-hot入力は同じ W_in を共有する。取り出した2つのベクトルを平均し、全語彙のスコアからターゲットの確率を求める。</p>
-      <p class="token-hint">単語をクリックすると、その語がターゲットになる（両隣がコンテキスト）。図の入力と数値が切り替わる。</p><div id="network-tokens" class="tokens" aria-label="文章内の単語とID（ターゲットの切り替え）"></div><div style="overflow-x:auto;width:100%"><svg id="network-svg" role="img" aria-label="入力2本から共有重み、中間層、出力、Softmax、正解へ進むCBOWネットワーク" style="display:block;width:100%;min-width:1000px"></svg></div>
+      <div class="panel-heading"><p class="token-hint">単語をクリックすると、その語がターゲット、両隣がコンテキストになる。図の入力と数値も切り替わる。</p><span class="legend"><b class="context-key"></b>コンテキスト（入力） <b class="target-key"></b>ターゲット（正解） <b class="edge-key"></b>点線：端の語（選べない）</span></div>
+      <div id="network-tokens" class="tokens" aria-label="文章内の単語とID（ターゲットの切り替え）"></div><div style="overflow-x:auto;width:100%"><svg id="network-svg" role="img" aria-label="入力2本から共有重み、中間層、出力、Softmax、正解へ進むCBOWネットワーク" style="display:block;width:100%;min-width:1000px"></svg></div>
       <p><strong>中間層・スコア・予測確率の丸と損失は、マウスを乗せると計算式を表示する（クリックで固定）。</strong>丸の中の数値は現在の学習例の計算値。緑は入力で 1 となる位置（コンテキスト）、<span class="hid">橙は中間層</span>、<span class="voc">青は語彙数</span>、赤は正解の語（ターゲット）。（ ）は重みの行列で、線1本が成分1つに対応する。W_in は行が単語（語彙数）、列が中間層のニューロン。入力・中間層・スコアは、式では行ベクトル（1 × 7 など）で、行列の左から掛ける。図では丸を縦に並べて描いている。<strong>W_in の各行が、その単語の分散表現</strong>（学習を進めた後の値。上下2つの W_in は同じ行列）。W_out はその逆で、行が中間層、列が単語。W_in の緑の行はコンテキストの語の行（中間層へ取り出される行）、W_out の赤の列はターゲットの語の列。正解ラベルはSoftmaxの出力と比較して損失を求めるために使う。</p>
     </section>
     <section id="panel-model" role="tabpanel" aria-labelledby="tab-model" hidden>
-      <p class="token-hint">単語をクリックすると、その語がターゲットになる（両隣がコンテキスト）。下の計算が切り替わる。</p><div id="model-tokens" class="tokens" aria-label="文章内の単語とID（ターゲットの切り替え）"></div>
+      <div class="panel-heading"><p class="token-hint">単語をクリックすると、その語がターゲット、両隣がコンテキストになる。下の計算も切り替わる。</p><span class="legend"><b class="context-key"></b>コンテキスト（入力） <b class="target-key"></b>ターゲット（正解） <b class="edge-key"></b>点線：端の語（選べない）</span></div>
+      <div id="model-tokens" class="tokens" aria-label="文章内の単語とID（ターゲットの切り替え）"></div>
       <div class="model-grid"><section class="computation">
         <div class="panel-heading"><h2>コンテキストから中間層 h を作る</h2></div>
         <div id="one-hot"></div>
@@ -112,7 +113,7 @@ w_in -= learning_rate * grad_w_in
 w_out -= learning_rate * grad_w_out</pre><div id="output-matrix" class="table-scroll"></div></details>
     </section>
     <section id="panel-inference" role="tabpanel" aria-labelledby="tab-inference" hidden>
-      <div class="panel-heading"><div><h2>学習済みの重みでターゲットを予測する</h2><p class="field-note">ここでは <code>W_in</code> と <code>W_out</code> を更新しない。コンテキストを入力し、ターゲットごとの確率だけを読む。</p></div><span class="inference-badge">重みを固定</span></div>
+      <div class="panel-heading"><div><p class="field-note">ここでは <code>W_in</code> と <code>W_out</code> を更新しない。コンテキストを入力し、ターゲットごとの確率だけを読む。</p></div><span class="inference-badge">重みを固定</span></div>
       <div class="inference-grid">
         <section class="inference-input">
           <h3>コンテキストを選ぶ</h3><p class="token-hint">左の語と右の語を、それぞれクリックで選ぶ。</p><ul class="try-list"><li>学習後に試す例 ①：you を hello に替える（分散表現が似た語は、同じ予測になる）</li><li>学習後に試す例 ②：左右を入れ替える（平均するので、順番は区別されない）</li></ul>
@@ -129,7 +130,6 @@ w_out -= learning_rate * grad_w_out</pre><div id="output-matrix" class="table-sc
       <aside id="window-note" class="notice" hidden></aside>
     </section>
     <section id="panel-vectors" role="tabpanel" aria-labelledby="tab-vectors" hidden>
-      <div class="panel-heading"><h2>W_in の各行が、1語の分散表現</h2></div>
       <div class="vector-grid"><section><div class="view-controls"><label for="vector-mode">表示する値</label><select id="vector-mode"><option value="current">現在の重み</option><option value="initial">学習前の重み</option><option value="delta">学習による変化量</option></select></div><div id="vectors-table" class="table-scroll"></div></section><section class="similarity"><h3>ベクトルの向きの近さ</h3><label for="query">比較の基準となる語</label><select id="query"></select><div id="similarities"></div><code>cos(x, y) = x·y / (‖x‖‖y‖)</code><p class="field-note">類似度は現在の W_in から計算。小さな例文では、意味の近さより、周りの語の偏りが強く現れる。</p></section></div>
     </section>
     <p><a class="top-link" href="cbow-improved.html"><i data-lucide="zap"></i>次へ：通常CBOWから改良CBOWへ</a></p>
