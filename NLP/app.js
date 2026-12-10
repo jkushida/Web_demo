@@ -96,6 +96,14 @@ async function trainLoop() {
 function setTab(name) {
   activeTab = name;
   document.body.dataset.tab = name;
+  const tabTitles = {
+    data: "学習データ：文章からコンテキストとターゲットを作る",
+    network: "ネットワーク図：通常CBOWの層のつながりを見る",
+    model: "順伝播と損失：コンテキストからターゲットの確率と損失を求める",
+    inference: "予測を試す：学習済みの重みでターゲットを予測する",
+    vectors: "分散表現：W_in の各行を単語ベクトルとして比べる",
+  };
+  if ($("tab-title") && tabTitles[name]) $("tab-title").textContent = tabTitles[name];
   document.querySelectorAll("[data-tab]").forEach((button) => {
     const selected = button.dataset.tab === name;
     button.setAttribute("aria-selected", String(selected));

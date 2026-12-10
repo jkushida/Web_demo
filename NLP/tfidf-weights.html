@@ -6,7 +6,7 @@
   <title>TF-IDF | 自然言語処理2026</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="bow-tfidf.css?v=20261111-5">
-  <link rel="stylesheet" href="bow-pages.css?v=20261112-2">
+  <link rel="stylesheet" href="bow-pages.css?v=20261112-3">
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="bow-tfidf-core.js?v=20261111-1"></script>
   <script defer src="bow-tfidf.js?v=20261112-1"></script>
@@ -38,9 +38,10 @@ You enjoy music.</textarea>
       <section><h3>検索する語</h3><form id="query-form"><label class="sr-only" for="query">検索語</label><div class="query-input"><input id="query" maxlength="300" value="music movies" spellcheck="false"><button type="submit" class="icon" title="検索" aria-label="検索"><i data-lucide="search" aria-hidden="true"></i></button></div></form><p id="query-note" class="note" aria-live="polite"></p></section>
     </aside>
     <main>
-      <nav class="tabs page-links" aria-label="文書表現の教材"><a href="bow-documents.html">1. BoW</a><a href="document-frequency.html">2. DF・IDF</a><a href="tfidf-weights.html">3. TF-IDF</a><a href="document-search.html">4. 文書検索</a><a href="bow-tfidf.html">比較・計算の説明</a></nav>
+      <nav class="tabs page-links" aria-label="文書表現の教材"><a href="bow-documents.html">1. BoW（TF）</a><a href="document-frequency.html">2. DF・IDF</a><a href="tfidf-weights.html">3. TF-IDF</a><a href="document-search.html">4. 文書検索</a><a href="bow-tfidf.html">比較・計算の説明</a></nav>
       <section id="panel-search" role="tabpanel" aria-labelledby="tab-search">
         <div class="section-heading"><h2>文書を数値にして、検索語と比べる</h2></div>
+        <p>TF-IDFは Term Frequency × Inverse Document Frequency の略。</p>
         <div class="search-grid">
           <section class="matrix-area"><div class="section-heading"><h3 id="matrix-title">文書 × 単語</h3><div class="matrix-controls"><span id="matrix-size" class="note"></span><div class="segment" role="group" aria-label="行列の値"><button data-method="bow" aria-pressed="true">TFの行列</button><button data-method="tfidf" aria-pressed="false">TF-IDF行列</button></div></div></div>
             <div class="matrix-guide" id="matrix-guide"><p id="matrix-meaning"></p><p>共起行列は「単語 × 周辺語」。<strong>この表の1行は「文書」を表す。</strong></p></div>

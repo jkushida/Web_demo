@@ -48,3 +48,4 @@ body[data-tab=data] .dim-model{display:none}body[data-tab=data] .dimensions{grid
 .dimensions small{font-size:13px;line-height:1.5}.dimensions>div>span{font-size:13px}
 :root{--voc:#2a6fb0}.voc,#vocab-size{color:var(--voc)}.dimensions>div:first-child>span{color:var(--voc)}.dimensions strong span.voc{display:inline;font-size:inherit;font-weight:inherit;color:var(--voc)}
 body[data-tab=inference] .sample-strip{display:none}body[data-tab=inference] .tabs{margin-bottom:14px}.try-list{margin:0 0 10px;padding-left:20px;font-size:13px;line-height:1.8;color:var(--ink)}#panel-data .corpus-line{margin-top:0}
+.tab-title{font-size:20px;line-height:1.4;margin:16px 0 4px}

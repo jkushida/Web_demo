@@ -10,8 +10,8 @@
     if(!model.words.includes(selected)) selected=model.words[0];
     const index=model.words.indexOf(selected), counts=model.counts.map(row=>row[index]), flags=counts.map(n=>Number(n>0));
     $('matrix-title').textContent='文書 × 単語：出現したか';
-    $('matrix-meaning').textContent='DF：その単語が1回以上出る文書の数。同じ文書に何回出ても1文書と数える。';
-    $('matrix-guide').lastElementChild.textContent='IDF：この文書集合の中での単語のレア度。少ない文書に出る語ほど大きい。IDF = ln(N / DF)、Nは文書の総数。';
+    $('matrix-meaning').textContent='DF（Document Frequency）：その単語が1回以上出る文書の数。同じ文書に何回出ても1文書と数える。';
+    $('matrix-guide').lastElementChild.textContent='IDF（Inverse Document Frequency）：この文書集合の中での単語のレア度。少ない文書に出る語ほど大きい。IDF = ln(N / DF)、Nは文書の総数。';
     $('matrix-size').textContent=model.documents.length+' × '+model.words.length;
     const head=model.words.map((w,i)=>`<th scope="col"><button class="df-word ${i===index?'df-selected':''}" data-df-word="${i}" aria-pressed="${i===index}">${esc(w)}</button></th>`).join('');
     const rows=model.counts.map((r,i)=>`<tr><th scope="row">D${i+1}</th>${r.map((n,j)=>`<td class="${j===index?'df-column':''}">${n>0?'1':'0'}</td>`).join('')}</tr>`).join('');

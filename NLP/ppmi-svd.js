@@ -50,11 +50,13 @@ function cellExplanation() {
   const s=state, c=s.C[row][col], a=s.rows[row], b=s.cols[col];
   const expected=a*b/s.N, p=s.PMI[row][col];
   const mark = (role, value, label) => `<span class="quantity q-${role}" title="${label}">${esc(value)}</span>`;
-  const count = mark('count', c, '共起回数 C[x,y]'), rsum = mark('row', a, '行和：注目語側'), csum = mark('col', b, '列和：周辺語側'), total = mark('total', s.N, '共起回数の総和 N：共起行列の全セルの合計');
+  const countExpression = stage===2 ? `C[x,y] = C[${esc(s.words[row])}, ${esc(s.words[col])}]` : '共起回数 C[x,y]';
+  const count = mark('count', c, countExpression), rsum = mark('row', a, '行和：注目語側'), csum = mark('col', b, '列和：周辺語側'), total = mark('total', s.N, '共起回数の総和 N：共起行列の全セルの合計');
   const result = value => mark('result', fmt(value), '計算結果');
   const percent = value => `${(value*100).toFixed(1)}%`;
   const frac = (top,bottom) => `<span class="eq-frac"><span>${top}</span><span>${bottom}</span></span>`;
   const pairSelectors=stage===2?`<div class="pair-selectors"><label for="pair-row">注目語 x<select id="pair-row" data-pair-row>${s.words.map((word,i)=>`<option value="${i}" ${i===row?'selected':''}>${esc(word)}</option>`).join('')}</select></label><label for="pair-col">周辺語 y<select id="pair-col" data-pair-col>${s.words.map((word,i)=>`<option value="${i}" ${i===col?'selected':''}>${esc(word)}</option>`).join('')}</select></label></div>`:'';
+  const pairMapping=stage===2?`<p><b>x = ${esc(s.words[row])}</b>（注目語・行） ／ <b>y = ${esc(s.words[col])}</b>（周辺語・列）</p>`:'';
   if(stage===0) return `<div class="formula"><h3><span class="q-row">${esc(s.words[row])}</span> → <span class="q-col">${esc(s.words[col])}</span></h3>
     <div class="quantity-legend" aria-label="数値の色と役割"><span class="q-count">共起回数</span><span class="q-row">行和</span><span class="q-col">列和</span><span class="q-total">共起回数の総和 N = ΣC</span></div>
     <p>共起回数 C[x,y] = ${count}</p>
@@ -62,9 +64,9 @@ function cellExplanation() {
     <p>周辺語「${esc(s.words[col])}」の列和 = ${csum}</p>
     <p>共起回数の総和 N = ${total}</p>
     <p>セルの値は、注目語「${esc(s.words[row])}」の文脈に周辺語「${esc(s.words[col])}」が現れた回数。</p></div>`;
-  return `<div class="formula">${pairSelectors}<h3><span class="q-row">${esc(s.words[row])}</span> × <span class="q-col">${esc(s.words[col])}</span></h3>
+  return `<div class="formula">${pairSelectors}<h3><span class="q-row">${esc(s.words[row])}</span> × <span class="q-col">${esc(s.words[col])}</span></h3>${pairMapping}
     <div class="quantity-legend" aria-label="数値の色と役割"><span class="q-count">共起回数</span><span class="q-row">行和</span><span class="q-col">列和</span><span class="q-total">共起回数の総和 N = ΣC</span><span class="q-result">計算結果</span></div>
-    <p>共起回数 C[x,y] = ${count}</p><p>行和 = ${rsum} ／ 列和 = ${csum} ／ 共起回数の総和 N = ${total}</p>
+    <p>${countExpression} = ${count}</p><p>行和 = ${rsum} ／ 列和 = ${csum} ／ 共起回数の総和 N = ${total}</p>
     <p class="eq-line">P(x,y) = ${frac("C[x,y]","N")} = ${frac(count,total)} ≈ ${result(c/s.N)}</p>
     <p><b>P(x,y) の意味：</b>数えた共起ペアを延べN = ${s.N}件から1件選んだとき、注目語が「${esc(s.words[row])}」で、同時に周辺語が「${esc(s.words[col])}」である実際の確率。</p>
     <p class="eq-line">P(x)P(y) = ${frac("行和","N")} × ${frac("列和","N")} = ${frac(rsum,total)} × ${frac(csum,total)} ≈ ${result(a*b/s.N**2)}</p>
@@ -83,7 +85,7 @@ function pairCountWalk() {
   const tokens=s.tokens.map((word,i)=>`<span class="token-position"><small>${i+1}</small>${esc(word)}</span>`).join('');
   const rows=entries.map((e,i)=>`<tr><td>${i+1}</td><td>${e.i+1}</td><td><b>${esc(e.word)}</b> → ${esc(e.neighbor)} <small>(位置 ${e.j+1})</small></td><td>C[${esc(e.word)}, ${esc(e.neighbor)}] に +1</td></tr>`).join('');
   const gaps=entries.length/2;
-  return `<section class="pair-walk"><h3>どの語の組を数えたか</h3><p>コーパスを左から位置番号で示す。各位置の語を注目語にし、適用済みの左右の幅 ${s.width} 語以内にある語を周辺語として、対応する行列セルに1を加える。</p><div class="token-line" aria-label="位置番号付きコーパス">${tokens}</div><p><b>${s.tokens.length}語</b>の列から、文脈内の組を<b>${entries.length}回</b>数える。各組は「注目語 → 周辺語」の向きで1回ずつ記録する。</p><details open><summary>加算記録をすべて表示（${entries.length}回）</summary><div class="scroll pair-scroll"><table><thead><tr><th>加算順</th><th>注目位置</th><th>注目語 → 周辺語</th><th>増える行列セル</th></tr></thead><tbody>${rows}</tbody></table></div></details><p class="note">行列の全セルを合計：${entries.length}回の加算で共起回数の総和 N = ${s.N}。コーパスの単語数は${s.tokens.length}。対称な文脈窓では、同じ隣接箇所も注目語を逆にして数えるため、${gaps}箇所 × 2方向 = ${entries.length}回。句点を含めて1列にしているので、文の境界もまたいで集計する。</p></section>`;
+  return `<section class="pair-walk"><h3>どの語の組を数えたか</h3><p>コーパスを左から位置番号で示す。各位置の語を注目語にし、適用済みの左右の幅 ${s.width} 語以内にある語を周辺語として、対応する行列セルに1を加える。</p><div class="token-line" aria-label="位置番号付きコーパス">${tokens}</div><p><b>${s.tokens.length}語</b>の列から、文脈内の組を<b>${entries.length}回</b>数える。各組は「注目語 → 周辺語」の向きで1回ずつ記録する。</p><details open><summary>加算記録をすべて表示（${entries.length}回）</summary><div class="scroll pair-scroll"><table><thead><tr><th>加算順</th><th>注目位置</th><th>注目語 → 周辺語</th><th>増える行列セル</th></tr></thead><tbody>${rows}</tbody></table></div></details><p class="note">行列の全セルを合計：${entries.length}回の加算で共起回数の総和 N = ${s.N}。コーパスの単語数 N は${s.tokens.length}。対称な文脈窓では、同じ隣接箇所も注目語を逆にして数えるため、${gaps}箇所 × 2方向 = ${entries.length}回。句点を含めて1列にしているので、文の境界もまたいで集計する。</p></section>`;
 }
 function probabilityDetails() {
     const s=state;
@@ -103,7 +105,7 @@ function render() {
   document.querySelectorAll('[role=tab]').forEach((b,i)=>{b.setAttribute('aria-selected',String(stage===stageIds[i]));b.tabIndex=stage===stageIds[i]?0:-1;});
   $('panel').setAttribute('aria-labelledby',`tab-${stageIds.indexOf(stage)}`);
   $('title').textContent = ['共起行列 C の生成','共起ペアを確率に変える','PMI行列：期待される共起と実際の共起を比べる','PPMI行列：PMIの負の値を0にする','PPMIを少ない成分で近似する','単語ベクトルUの先頭2成分','表現を変えたときの近い語'][stage];
-  $('lead').textContent = ['行は注目語、列は周辺語。セルを選ぶと共起回数と行和・列和を確認できる。','共起回数を共起行列の総和Nで割って確率にする。Nはコーパスの単語数とは異なる。','PMIが大きいほど、2つの単語は独立に現れると仮定した場合より、相対的に一緒に使われやすい。0は期待どおり、1は2倍、2は4倍。まれな語の組でも高くなるため、意味が似ているとは限らない。','0を含む疎な行列はまだ語彙数V次元。次にSVDで次元を減らす。',`単語1つを${s.words.length}成分から${k}成分へ。例えば k = 2 なら2成分を残す。kを変えると残す成分数も変わる。Uₖの各行を単語ベクトルとして使う。`,'点を選ぶと基準語が変わる。軸の符号や向き自体に意味はない。',`基準語「${s.words[q]}」を除外して比較。SVDは${k}次元を使用。`][stage];
+  $('lead').textContent = ['行は注目語、列は周辺語。セルを選ぶと共起回数と行和・列和を確認できる。','共起回数を共起行列の総和Nで割って確率にする。Nはコーパスの単語数とは異なる。','PMIは Pointwise Mutual Information（点ごとの相互情報量）の略。PMIが大きいほど、2つの単語は独立に現れると仮定した場合より、相対的に一緒に使われやすい。0は期待どおり、1は2倍、2は4倍。まれな語の組でも高くなるため、意味が似ているとは限らない。','0を含む疎な行列はまだ語彙数V次元。次にSVDで次元を減らす。',`単語1つを${s.words.length}成分から${k}成分へ。例えば k = 2 なら2成分を残す。kを変えると残す成分数も変わる。Uₖの各行を単語ベクトルとして使う。`,'点を選ぶと基準語が変わる。軸の符号や向き自体に意味はない。',`基準語「${s.words[q]}」を除外して比較。SVDは${k}次元を使用。`][stage];
   if(stage>=4 && s.S[0]<1e-12) {
     $('content').innerHTML='<div class="formula"><h3>PPMI行列が全て0</h3><p>共起の正の関連が残っていないため、SVDの軸から単語の関係を読み取れない。別の文章で比較する。</p></div>';
     $('previous').disabled=false; $('next').disabled=stage===6; $('step-count').textContent=`${stageIds.indexOf(stage)+1} / ${names.length}`;
