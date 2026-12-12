@@ -360,6 +360,11 @@
         box-shadow: inset 0 0 0 1px #fed7aa;
       }
 
+      .tree-node.equal .tree-array-cell {
+        background: #fef3c7;
+        border-color: #f59e0b;
+      }
+
       .tree-label {
         padding: 1px 7px;
         background: #eeeeee;
@@ -372,6 +377,11 @@
       .tree-label.pending {
         color: var(--muted);
         font-size: 11px;
+      }
+
+      .tree-label.equal {
+        color: #b45309;
+        font-size: 12px;
       }
 
       .tree-index-row,
@@ -411,7 +421,7 @@
       .right {
         min-height: 0;
         display: grid;
-        grid-template-rows: 220px minmax(0, 1fr);
+        grid-template-rows: 258px minmax(0, 1fr);
         gap: 6px;
       }
 
@@ -430,11 +440,11 @@
 
       .stack-area {
         position: relative;
-        min-height: 150px;
+        min-height: 198px;
         display: grid;
         align-content: end;
         justify-items: center;
-        padding: 14px 18px 8px;
+        padding: 66px 18px 8px;
         border-radius: 8px;
         background: #fbfdff;
         overflow: hidden;
@@ -442,6 +452,7 @@
 
       .stack-body {
         position: relative;
+        z-index: 1;
         width: 112px;
         min-height: 126px;
         display: flex;
@@ -490,15 +501,17 @@
         font-size: 48px;
         font-weight: 900;
         line-height: 1;
+        z-index: 3;
+        text-shadow: 0 0 0 #fff, 0 1px 4px rgba(255, 255, 255, 0.95);
       }
 
       .stack-arrow.push {
-        top: 18px;
+        top: 0;
         color: #fb923c;
       }
 
       .stack-arrow.pop {
-        top: 18px;
+        top: 0;
         color: #3b82f6;
       }
 
@@ -541,7 +554,7 @@
         overflow: auto;
         display: grid;
         align-content: start;
-        gap: 1px;
+        gap: 0;
         padding-right: 2px;
       }
 
@@ -550,11 +563,12 @@
         grid-template-columns: minmax(0, 1fr);
         gap: 0;
         align-items: center;
-        padding: 1px 4px;
+        padding: 0 4px;
         border: 0;
         border-radius: 0;
         color: #111827;
-        font-size: 17px;
+        font-size: 15px;
+        line-height: 1.22;
         font-weight: 800;
       }
 
@@ -831,6 +845,7 @@
           pivot: data.pivot ?? null,
           pivotIndex: data.pivotIndex ?? null,
           leftRange: data.leftRange ? data.leftRange.slice() : null,
+          equalRange: data.equalRange ? data.equalRange.slice() : null,
           rightRange: data.rightRange ? data.rightRange.slice() : null,
           pushed: data.pushed ? data.pushed.map((p) => p.slice()) : [],
           popped: data.popped ? data.popped.slice() : null,
@@ -854,6 +869,7 @@
           parent: node.parent,
           depth: node.depth,
           state: node.state,
+          role: node.role || "range",
         }));
       }
 
@@ -887,6 +903,7 @@
               parent,
               depth,
               state: "pending",
+              role: "range",
             };
             nodeByRange.set(key, node);
             tree.push(node);
@@ -901,9 +918,10 @@
           return parent ? parent.depth + 1 : 0;
         }
 
-        function addChild(parentId, range) {
+        function addChild(parentId, range, role = "range") {
           const node = ensureNode(range, parentId, childDepth(parentId));
-          node.state = range[0] === range[1] ? "leaf" : "pending";
+          node.role = role;
+          node.state = role === "equal" ? "equal" : range[0] === range[1] ? "leaf" : "pending";
           parentByRange.set(rangeKey(range), parentId);
         }
 
@@ -949,6 +967,9 @@
           });
 
           const result = partition(a, left, right);
+          const leftChildRange = left <= result.pr ? [left, result.pr] : null;
+          const equalRange = result.pr + 1 <= result.pl - 1 ? [result.pr + 1, result.pl - 1] : null;
+          const rightChildRange = result.pl <= right ? [result.pl, right] : null;
           const leftRange = left < result.pr ? [left, result.pr] : null;
           const rightRange = result.pl < right ? [result.pl, right] : null;
           const nodeParent = parentByRange.get(rangeKey(range)) || null;
@@ -958,22 +979,20 @@
           node.pivot = result.pivot;
           node.order = popOrder;
           node.state = "partitioned";
-          if (left <= result.pr) addChild(node.id, [left, result.pr]);
-          if (result.pl <= right) addChild(node.id, [result.pl, right]);
-          if (right - left === 1) {
-            addChild(node.id, [left, left]);
-            addChild(node.id, [right, right]);
-          }
+          if (leftChildRange) addChild(node.id, leftChildRange);
+          if (equalRange) addChild(node.id, equalRange, "equal");
+          if (rightChildRange) addChild(node.id, rightChildRange);
           makeStep("partition", {
             array: a,
             stack,
             range,
             pivot: result.pivot,
             pivotIndex: result.pivotIndex,
-            leftRange,
-            rightRange,
+            leftRange: leftChildRange,
+            equalRange,
+            rightRange: rightChildRange,
             swaps: result.swaps,
-            message: `${describeRange(range)} を分割。pivot = ${result.pivot}，左 ${leftRange ? describeRange(leftRange) : "なし"}，右 ${rightRange ? describeRange(rightRange) : "なし"}。`,
+            message: `${describeRange(range)} を分割。pivot = ${result.pivot}，左 ${leftChildRange ? describeRange(leftChildRange) : "なし"}，枢軸と等しい ${equalRange ? describeRange(equalRange) : "なし"}，右 ${rightChildRange ? describeRange(rightChildRange) : "なし"}。要素数が2個以上の範囲だけ Push します。`,
             codeLine: 6,
             action: `分割 ${describeRange(range)}`,
             log: `partition ${describeRange(range)}, pivot=${result.pivot}`,
@@ -1125,11 +1144,14 @@
               .join("");
             const label = node.order
               ? `<div class="tree-label">${node.order}. pop=${describeRange(node.range)} pivot=${node.pivot}</div>`
+              : node.role === "equal"
+                ? `<div class="tree-label equal">枢軸と等しい</div>`
               : node.parent && node.range[0] !== node.range[1]
                 ? `<div class="tree-label pending">${describeRange(node.range)}</div>`
                 : "";
             const nodeClasses = ["tree-node"];
             if (node.id === step.currentNode) nodeClasses.push("current");
+            if (node.role === "equal") nodeClasses.push("equal");
             if (step.kind === "done" && node.range[0] === node.range[1]) nodeClasses.push("sorted");
             return `
               <div class="${nodeClasses.join(" ")}" style="left:${pos.x / 10}%;top:${pos.y / 6.2}%">

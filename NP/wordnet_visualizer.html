@@ -70,12 +70,35 @@
             backdrop-filter: blur(12px);
             border: 1px solid rgba(255, 255, 255, 0.1);
         }
+        header.wordnet-header { height: auto; min-height: 56px; flex-wrap: wrap; gap: 10px; padding-block: 10px; }
+        .header-controls { flex-wrap: wrap; gap: 8px; }
+        .header-controls > * { margin-left: 0 !important; }
+        .header-controls button { white-space: nowrap; }
+        #wordnet-workspace > main { min-width: 0; }
+        #search-panel { position: relative; }
+        #searchDropdown { top: 100%; }
+        .nlp-top { color: #a5b4fc; font-size: 12px; white-space: nowrap; }
+        @media (max-width: 1000px) {
+            body { height: auto !important; min-height: 100vh; overflow: auto; }
+            .wordnet-header h1 { flex-wrap: wrap; letter-spacing: 0; }
+            .wordnet-header h1 span { display: none; }
+            .header-controls { width: 100%; }
+            #view-modes { width: 100%; justify-content: space-between; }
+            #view-modes button { padding: 6px 4px; font-size: 11px; gap: 4px; }
+            #wordnet-workspace { display: flex; flex-direction: column; flex: none; overflow: visible; }
+            #leftSidebar, #rightSidebar { width: 100%; min-width: 0; display: block; overflow-y: auto; }
+            #leftSidebar { max-height: 270px; }
+            #rightSidebar { max-height: 420px; }
+            #wordnet-workspace > main { flex: none; height: 52svh; min-height: 340px; }
+            #vizCanvas { display: block; }
+            .canvas-hints { display: none; }
+        }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 h-screen w-screen flex flex-col">
 
     <!-- Navigation / Header Bar -->
-    <header class="glass-panel h-14 px-4 flex items-center justify-between border-b border-slate-800 z-20 shrink-0">
+    <header class="wordnet-header glass-panel h-14 px-4 flex items-center justify-between border-b border-slate-800 z-20 shrink-0">
         <div class="flex items-center space-x-3">
             <div class="w-9 h-9 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
                 <i class="fa-solid font-bold fa-sitemap text-lg"></i>
@@ -91,9 +114,9 @@
         </div>
 
         <!-- Global Controls -->
-        <div class="flex items-center space-x-3">
+        <div class="header-controls flex items-center space-x-3">
             <!-- Mode Switcher -->
-            <div class="bg-slate-900/90 p-1 rounded-lg border border-slate-800 flex text-xs">
+            <div id="view-modes" class="bg-slate-900/90 p-1 rounded-lg border border-slate-800 flex text-xs">
                 <button id="viewModeForce" class="px-3 py-1.5 rounded-md font-medium transition flex items-center gap-1.5 bg-indigo-600 text-white shadow">
                     <i class="fa-solid fa-circle-nodes"></i> ネットワーク
                 </button>
@@ -113,20 +136,21 @@
             </div>
 
             <!-- Help Button -->
-            <button id="btnHelp" class="w-9 h-9 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 flex items-center justify-center transition">
+            <button id="btnHelp" title="ヘルプ" aria-label="ヘルプ" class="w-9 h-9 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 flex items-center justify-center transition">
                 <i class="fa-solid fa-circle-question text-base"></i>
             </button>
+            <a class="nlp-top" href="../NLP/index.html"><i class="fa-solid fa-house" aria-hidden="true"></i> NLP TOP</a>
         </div>
     </header>
 
     <!-- Main Content Grid -->
-    <div class="flex-1 flex overflow-hidden relative">
+    <div id="wordnet-workspace" class="flex-1 flex overflow-hidden relative">
 
         <!-- Left Sidebar: Search & Controls -->
         <aside id="leftSidebar" class="w-80 glass-panel border-r border-slate-800/80 flex flex-col z-10 shrink-0 transition-all duration-300">
             <!-- Search Input Box -->
-            <div class="p-3 border-b border-slate-800/80 space-y-2">
-                <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider flex justify-between items-center">
+            <div id="search-panel" class="p-3 border-b border-slate-800/80 space-y-2">
+                <label for="searchInput" class="text-xs font-semibold text-slate-400 uppercase tracking-wider flex justify-between items-center">
                     <span>概念 (Synset) 検索</span>
                     <span id="nodeCountBadge" class="text-[10px] text-indigo-400 bg-indigo-950/60 px-1.5 py-0.5 rounded border border-indigo-900">0 synsets</span>
                 </label>
@@ -254,7 +278,7 @@
         <!-- Main Visualization Canvas -->
         <main class="flex-1 relative overflow-hidden bg-slate-950">
             <!-- Canvas Legend Overlay -->
-            <div class="absolute top-3 left-3 pointer-events-none z-10 glass-panel p-2.5 rounded-lg text-[11px] space-y-1 border border-slate-800">
+            <div class="canvas-hints absolute top-3 left-3 pointer-events-none z-10 glass-panel p-2.5 rounded-lg text-[11px] space-y-1 border border-slate-800">
                 <div class="font-semibold text-slate-300 border-b border-slate-800 pb-1 mb-1">操作ヒント</div>
                 <div class="text-slate-400"><i class="fa-solid fa-hand-pointer text-indigo-400"></i> クリック: 概念の詳細表示</div>
                 <div class="text-slate-400"><i class="fa-solid fa-computer-mouse text-indigo-400"></i> ダブルクリック: 焦点ルートに設定</div>

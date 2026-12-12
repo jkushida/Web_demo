@@ -41,3 +41,5 @@
 - アセット: `assets/` に配置し、相対パスで参照。
 - 導線: `index.html` にリンクを追加し、ナビゲーションを確認。
 
+## Page-Specific Notes
+- `DSA/preorder-recursive-search.html` を修正するときは、先に `DSA/preorder-recursive-search-ui-notes.md` を確認する。再帰探索デモのUI設計、色、バッジ、行きがけ順/帰りがけ順の見せ方を記録している。

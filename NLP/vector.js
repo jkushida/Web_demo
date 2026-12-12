@@ -36,12 +36,14 @@ function projectPCA(words){
     for(let iteration=0;iteration<60;iteration++){
       let next=gram.map(row=>row.reduce((sum,value,j)=>sum+value*vector[j],0));
       for(const previous of eigenvectors){const projection=next.reduce((sum,value,j)=>sum+value*previous[j],0);next=next.map((value,j)=>value-projection*previous[j]);}
-      const norm=Math.sqrt(next.reduce((sum,value)=>sum+value*value,0));if(norm<1e-12){next=Array(n).fill(0);break;}vector=next.map(value=>value/norm);
+      const norm=Math.sqrt(next.reduce((sum,value)=>sum+value*value,0));if(norm<1e-12){vector=Array(n).fill(0);break;}vector=next.map(value=>value/norm);
     }
     eigenvectors.push(vector);const multiplied=gram.map(row=>row.reduce((sum,value,j)=>sum+value*vector[j],0));const lambda=Math.max(0,vector.reduce((sum,value,j)=>sum+value*multiplied[j],0));axes.push(vector.map(value=>value*Math.sqrt(lambda)));
   }
   for(const axis of axes){let pivot=0;for(let i=1;i<n;i++)if(Math.abs(axis[i])>Math.abs(axis[pivot]))pivot=i;if(axis[pivot]<0)for(let i=0;i<n;i++)axis[i]*=-1;}
-  const scales=axes.map(axis=>Math.max(1e-8,...axis.map(Math.abs)));return words.map((word,i)=>({word,x:axes[0][i]/scales[0],y:axes[1][i]/scales[1]}));
+  // A common pixel scale preserves the geometry of the two PCA components.
+  const scale=Math.max(1e-8,...axes[0].map(value=>Math.abs(value)/420),...axes[1].map(value=>Math.abs(value)/270));
+  return words.map((word,i)=>({word,x:axes[0][i]/(420*scale),y:axes[1][i]/(270*scale)}));
 }
 
 function project(preset,query){
@@ -65,6 +67,12 @@ function analogy(positiveA,negative,positiveB){
 }
 
 async function loadModel(){
+  if(location.protocol==='file:'){
+    setError('このページは語彙・重みファイルの読み込みにHTTPが必要。Web_demoフォルダで python3 -m http.server 8000 を起動し、http://127.0.0.1:8000/NLP/word-vector-space.html を開く。');
+    $("model-name").textContent="HTTPで開く必要あり";
+    document.querySelectorAll('main input,main select,main button').forEach(control=>{control.disabled=true;});
+    return;
+  }
   document.body.classList.add("loading");setError();
   try{
     const [metadata,buffer]=await Promise.all([fetch("pretrained-words.json").then(response=>{if(!response.ok)throw new Error("語彙データを読み込めない");return response.json();}),fetch("pretrained-vectors.f32").then(response=>{if(!response.ok)throw new Error("ベクトルデータを読み込めない");return response.arrayBuffer();})]);
@@ -78,6 +86,7 @@ async function loadModel(){
 async function loadProjection(preset=$("preset").value,query=$("query").value){if(!model)return;document.body.classList.add("loading");setError();try{const result=project(preset,query);data=result;$("query").value=result.query;$("query-word").textContent=result.query;$("selected-word").textContent=result.query;$("plot-title").textContent=titles[preset];renderPlot();renderNeighbors();}catch(error){setError(error.message);}finally{document.body.classList.remove("loading");}}
 function add(tag,attrs={},parent){const node=document.createElementNS(svgNS,tag);for(const [key,value]of Object.entries(attrs))node.setAttribute(key,value);if(parent)parent.appendChild(node);return node;}
 function renderPlot(){
+  if(!data)return;
   const grid=$("grid"),links=$("links"),points=$("points");grid.replaceChildren();links.replaceChildren();points.replaceChildren();
   for(let value=-400;value<=400;value+=100){add("line",{x1:value,y1:-330,x2:value,y2:330,class:value===0?"axis-line":"grid-line"},grid);add("line",{x1:-500,y1:value,x2:500,y2:value,class:value===0?"axis-line":"grid-line"},grid);}
   const query=data.points.find(point=>point.word===data.query);const position=point=>({x:point.x*420*zoom,y:-point.y*270*zoom});const qp=position(query);
@@ -88,7 +97,7 @@ function renderPlot(){
 function showTooltip(event,point){const box=$("plot-shell").getBoundingClientRect();const tip=$("tooltip");tip.innerHTML=`<b>${escapeHTML(point.word)}</b><br>${data.query}との類似度 ${point.similarity.toFixed(4)}`;tip.style.left=`${Math.min(box.width-150,event.clientX-box.left+12)}px`;tip.style.top=`${Math.max(6,event.clientY-box.top-45)}px`;tip.hidden=false;}
 function renderNeighbors(){$("neighbor-list").innerHTML=data.neighbors.map((item,index)=>`<button class="neighbor-row" data-word="${escapeHTML(item.word)}"><span class="rank">${String(index+1).padStart(2,"0")}</span><span class="word">${escapeHTML(item.word)}</span><span class="score">${item.similarity.toFixed(3)}</span><span class="similarity-bar"><b style="width:${Math.max(0,item.similarity)*100}%"></b></span></button>`).join("");}
 function chooseWord(word){$("preset").value="neighbors";$("query").value=word;loadProjection("neighbors",word);}
-async function calculateAnalogy(){if(!model)return;try{const result=analogy($("positive-a").value,$("negative").value,$("positive-b").value);$("analogy-result").innerHTML=result.results.map((item,index)=>`<button data-word="${escapeHTML(item.word)}"><b>${index+1}. ${escapeHTML(item.word)}</b><span>${item.similarity.toFixed(4)}</span></button>`).join("");}catch(error){setError(error.message);}}
+async function calculateAnalogy(){if(!model)return;setError();try{const result=analogy($("positive-a").value,$("negative").value,$("positive-b").value);$("analogy-result").innerHTML=result.results.map((item,index)=>`<button data-word="${escapeHTML(item.word)}"><b>${index+1}. ${escapeHTML(item.word)}</b><span>${item.similarity.toFixed(4)}</span></button>`).join("");}catch(error){setError(error.message);}}
 $("preset").addEventListener("change",()=>{const preset=$("preset").value;const defaults={vehicles:"car",technology:"computer",places:"japan",comparison:"good",analogy:"take"};if(defaults[preset])$("query").value=defaults[preset];loadProjection();});
 $("query-form").addEventListener("submit",event=>{event.preventDefault();$("preset").value="neighbors";loadProjection("neighbors",$("query").value);});
 $("neighbor-list").addEventListener("click",event=>{const row=event.target.closest("[data-word]");if(row)chooseWord(row.dataset.word);});
