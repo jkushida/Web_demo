@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cartesian Genetic Programming（CGP）による関数近似デモ</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 10px;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      background: rgba(255,255,255,0.96);
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .back-link { margin: 0 0 8px; }
+    h1 { text-align: center; margin: 0; color: #333; font-size: 1.2em; }
+    .panel { background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); padding: 8px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .toolbar + .toolbar { margin-top: 6px; }
+    .tool { display: flex; align-items: center; gap: 6px; }
+    .tool label { font-size: 0.8em; color: #444; font-weight: 700; }
+    .tool .note { font-size: 0.78em; color: #6b7280; }
+    input[type="number"], select { padding: 4px 6px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.9em; background: #fafafa; }
+    input[type="number"] { width: 5.5em; }
+    button { padding: 6px 10px; border: none; border-radius: 6px; font-size: 0.85em; font-weight: 700; cursor: pointer; }
+    .btn-start { background: linear-gradient(135deg,#667eea,#764ba2); color: #fff; min-width: 4.5em; }
+    .btn-step { background: linear-gradient(135deg,#43e97b,#38f9d7); color: #065f46; }
+    .btn-reset { background: linear-gradient(135deg,#4facfe,#00f2fe); color: #fff; }
+    .func-set { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+    .func-set label { display: flex; align-items: center; gap: 3px; font-size: 0.9em; color: #374151; }
+    .hint { margin: 6px 4px 0; font-size: 0.78em; color: #6b7280; line-height: 1.5; }
+    .target-note { margin: 8px 4px 0; padding: 4px 10px; border-left: 3px solid #667eea; background: #f5f3ff; font-size: 0.85em; color: #374151; }
+    .statusbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 4px 2px; font-size: .85em; color: #374151; }
+    .statusbar .v { color: #667eea; font-weight: 800; }
+    .run-state { padding: 1px 10px; border-radius: 999px; background: #f3f4f6; color: #374151; font-weight: 700; }
+    .run-state.running { background: #ede9fe; color: #5b21b6; }
+    .run-state.solved { background: #d1fae5; color: #047857; }
+    .run-state.limit { background: #ffedd5; color: #c2410c; }
+    .viz-grid { display: flex; gap: 10px; align-items: stretch; margin-top: 8px; }
+    .viz-panel { flex: 1 1 0; min-width: 0; }
+    .viz-panel.plot-panel { flex: 1.25 1 0; }
+    .viz-block { margin-top: 14px; }
+    .viz-title {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px 8px;
+      margin: 0 0 6px;
+      color: #374151;
+      font-size: 0.95em;
+      font-weight: 700;
+    }
+    .viz-subtitle { color: #6b7280; font-size: 0.78em; font-weight: 600; }
+    canvas { display: block; width: 100%; height: 300px; border: 1px solid #e5e7eb; border-radius: 10px; background: #f8fafc; }
+    .graph-scroll, .tree-scroll { overflow-x: auto; }
+    .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 0 6px; font-size: 0.78em; color: #4b5563; }
+    .legend .sw { display: inline-block; width: 16px; height: 11px; margin-right: 4px; border: 1.5px solid; border-radius: 3px; vertical-align: -1px; }
+    .legend .ln { display: inline-block; width: 20px; margin-right: 4px; border-top: 2px solid; vertical-align: 3px; }
+    .legend .sw-active { background: #ede9fe; border-color: #7c3aed; }
+    .legend .sw-inactive { background: #f3f4f6; border-color: #d1d5db; }
+    .legend .sw-io { background: #dbeafe; border-color: #60a5fa; }
+    .legend .sw-out { background: #dcfce7; border-color: #22c55e; }
+    .legend .sw-changed { background: #fff; border-color: #f97316; border-width: 2px; }
+    .legend .sw-reused { background: #fef3c7; border-color: #f59e0b; }
+    .legend .ln-active { border-color: #7c3aed; }
+    .legend .ln-inactive { border-color: #cbd5e1; }
+    .legend .ln-out { border-color: #16a34a; }
+    .sub-title { margin: 10px 0 4px; font-size: 0.85em; font-weight: 700; color: #374151; }
+    .genome { display: flex; flex-wrap: wrap; gap: 3px 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.74em; }
+    .gene-node { padding: 1px 4px; border: 1px solid; border-radius: 4px; white-space: nowrap; }
+    .gene-node.active { background: #ede9fe; border-color: #a78bfa; color: #5b21b6; font-weight: 700; }
+    .gene-node.inactive { background: #f9fafb; border-color: #e5e7eb; color: #9ca3af; }
+    .gene-node.output { background: #dcfce7; border-color: #4ade80; color: #15803d; font-weight: 700; }
+    .gene-node .unused { opacity: 0.45; }
+    .gene-node .chg { background: #fed7aa; color: #c2410c; border-radius: 2px; }
+    .expr-table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+    .expr-table th { width: 15em; padding: 6px 10px 6px 0; color: #374151; text-align: left; vertical-align: top; white-space: nowrap; }
+    .expr-table td { padding: 6px 0; vertical-align: top; }
+    .expr-table tr + tr { border-top: 1px solid #f3f4f6; }
+    .expr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+    .expr-main { color: #047857; font-size: 1.1em; font-weight: 700; }
+    .expr-target { color: #4b5563; font-weight: 700; }
+    .expr-note { margin-left: 6px; color: #6b7280; font-family: inherit; font-size: 0.85em; }
+    .node-list { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+    .about h2 { margin: 0 0 6px; font-size: 1.05em; color: #333; }
+    .about p, .about li { line-height: 1.6; }
+    .about .ref { font-size: 0.85em; color: #6b7280; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #f3f4f6; padding: 2px 6px; border-radius: 4px; }
+    @media (max-width: 980px) {
+      .viz-grid { flex-direction: column; }
+      .expr-table th { width: auto; white-space: normal; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <p class="back-link"><a href="../index.html">← デモ一覧へ戻る</a></p>
+    <h1>🧬 Cartesian Genetic Programming（CGP）による関数近似デモ</h1>
+    <div class="panel">
+      <div class="toolbar">
+        <div class="tool"><label for="target">目標関数</label>
+          <select id="target"></select>
+        </div>
+        <div class="tool"><label for="nPoints">点数</label><input id="nPoints" type="number" value="20" min="5" max="100" /><span class="note" id="intervalNote">区間 [−1, 1] に等間隔</span></div>
+        <div class="tool"><label for="nRows">行数 n<sub>r</sub></label><input id="nRows" type="number" value="1" min="1" max="8" /></div>
+        <div class="tool"><label for="nCols">列数 n<sub>c</sub></label><input id="nCols" type="number" value="40" min="2" max="100" /><span class="note">ノード <span id="nodeTotal">40</span> 個</span></div>
+        <div class="tool"><label for="levelsBack">levels-back l</label><input id="levelsBack" type="number" value="40" min="1" max="40" disabled /><label><input id="levelsBackFull" type="checkbox" checked /> l = n<sub>c</sub>（左のどの列にもつなげる）</label></div>
+        <div class="tool"><label for="mutRate">突然変異率 μ (%)</label><input id="mutRate" type="number" value="4" min="1" max="20" step="1" /><span class="note" id="mutNote">-</span></div>
+      </div>
+      <div class="toolbar">
+        <div class="tool"><label>関数集合</label>
+          <div class="func-set" id="funcSet">
+            <label><input type="checkbox" data-func="0" checked /> +</label>
+            <label><input type="checkbox" data-func="1" checked /> −</label>
+            <label><input type="checkbox" data-func="2" checked /> ×</label>
+            <label><input type="checkbox" data-func="3" checked /> ÷（保護付き）</label>
+            <label><input type="checkbox" data-func="4" checked /> sin</label>
+            <label><input type="checkbox" data-func="5" checked /> cos</label>
+          </div>
+        </div>
+        <div class="tool"><label><input id="allowNeutral" type="checkbox" checked /> 誤差が同じ子も採用する（中立的な変化を許す）</label></div>
+      </div>
+      <div class="toolbar">
+        <div class="tool"><label>進化</label><span class="note">(1+4)-ES・点突然変異</span></div>
+        <div class="tool"><label for="maxGen">打ち切り世代</label><input id="maxGen" type="number" value="10000" min="1" max="200000" /></div>
+        <div class="tool"><label for="speed">速度</label>
+          <select id="speed">
+            <option value="2">2 世代/秒（観察用）</option>
+            <option value="10">10 世代/秒</option>
+            <option value="60" selected>60 世代/秒</option>
+            <option value="300">300 世代/秒</option>
+            <option value="1500">1500 世代/秒</option>
+            <option value="6000">6000 世代/秒</option>
+          </select>
+        </div>
+        <div class="tool">
+          <button id="btnStart" class="btn-start" type="button">開始</button>
+          <button id="btnStep" class="btn-step" type="button">1世代進める</button>
+          <button id="btnReset" class="btn-reset" type="button">リセット</button>
+        </div>
+      </div>
+      <p class="target-note" id="targetNote">-</p>
+      <p class="hint">
+        ヒント: quartic などの多項式は，関数集合を +, −, ×, ÷ に絞ると見つかりやすくなります。sin, cos を含めると，誤差 10⁻² 前後の近似解で停滞することがあります。そのときはリセットして別の初期個体から試してください。sin(x) を正確に表すには sin が必要です。
+      </p>
+
+      <div class="statusbar">
+        <span>世代 <span class="v" id="gen">0</span></span>
+        <span>最良誤差 E <span class="v" id="bestErr">-</span></span>
+        <span>有効ノード <span class="v" id="activeCount">-</span></span>
+        <span>改善 <span class="v" id="improveCount">0</span> 回</span>
+        <span>中立的な置換 <span class="v" id="neutralCount">0</span> 回（うち無効部分だけの変化 <span class="v" id="silentCount">0</span> 回）</span>
+        <span>最後の改善 第 <span class="v" id="lastImprove">0</span> 世代</span>
+        <span>評価回数 <span class="v" id="evalCount">1</span></span>
+        <span class="run-state" id="runState">停止中</span>
+      </div>
+
+      <div class="viz-grid">
+        <div class="viz-panel plot-panel">
+          <div class="viz-title">
+            <span>目標関数と最良個体</span>
+            <span class="viz-subtitle">灰: 目標関数 / 黒点: 学習データ / 緑: 最良個体</span>
+          </div>
+          <canvas id="curveCanvas" role="img" aria-label="目標関数と最良個体の曲線"></canvas>
+        </div>
+        <div class="viz-panel">
+          <div class="viz-title">
+            <span>世代ごとの最良誤差</span>
+            <span class="viz-subtitle">縦軸は対数 / 橙の破線: 10⁻⁶（解とみなす基準）</span>
+          </div>
+          <canvas id="historyCanvas" role="img" aria-label="世代ごとの最良誤差のグラフ"></canvas>
+        </div>
+      </div>
+
+      <div class="viz-block">
+        <div class="viz-title">
+          <span>CGP のグラフ（最良個体）</span>
+          <span class="viz-subtitle" id="graphInfo">-</span>
+        </div>
+        <div class="legend">
+          <span><span class="sw sw-io"></span>入力 x</span>
+          <span><span class="sw sw-active"></span>有効ノード</span>
+          <span><span class="sw sw-inactive"></span>無効ノード</span>
+          <span><span class="sw sw-out"></span>出力 y</span>
+          <span><span class="ln ln-active"></span>有効な接続（上に膨らむ弧）</span>
+          <span><span class="ln ln-out"></span>出力遺伝子</span>
+          <span><span class="ln ln-inactive"></span>無効ノードの接続（下に膨らむ弧）</span>
+          <span><span class="sw sw-changed"></span><span id="lastChangeInfo">直近の置換で変化した遺伝子</span></span>
+        </div>
+        <div class="graph-scroll" id="graphScroll">
+          <canvas id="graphCanvas" role="img" aria-label="CGP のグラフ。有効ノードと無効ノードを色分け"></canvas>
+        </div>
+        <div class="sub-title">遺伝子型（ノード番号:[関数 入力1 入力2]，数字は接続先のアドレス。0 = x。ノード番号は列ごとに上から）</div>
+        <div class="genome" id="genomeView"></div>
+      </div>
+
+      <div class="viz-block">
+        <div class="viz-title">
+          <span>最良個体を木に展開した図</span>
+          <span class="viz-subtitle" id="treeInfo">-</span>
+        </div>
+        <div class="legend">
+          <span><span class="sw sw-io"></span>入力 x</span>
+          <span><span class="sw sw-active"></span>関数ノード</span>
+          <span><span class="sw sw-reused"></span>木の中に 2 回以上現れるノード（グラフでは 1 個を共有）</span>
+          <span>枠内の小さい数字はグラフのノード番号。子は左が第 1 入力，右が第 2 入力</span>
+        </div>
+        <div class="tree-scroll" id="treeScroll">
+          <canvas id="treeCanvas" role="img" aria-label="最良個体を木構造に展開した図"></canvas>
+        </div>
+      </div>
+
+      <div class="viz-block">
+        <div class="viz-title"><span>最良個体の数式</span></div>
+        <table class="expr-table">
+          <tr>
+            <th>目標関数</th>
+            <td class="expr expr-target" id="exprTarget">-</td>
+          </tr>
+          <tr>
+            <th>最良個体（整理した式）</th>
+            <td class="expr"><span class="expr-main" id="exprSimplified">-</span><span class="expr-note" id="exprNote"></span></td>
+          </tr>
+          <tr>
+            <th>グラフをそのまま書いた式</th>
+            <td class="expr" id="exprRaw">-</td>
+          </tr>
+          <tr>
+            <th>ノードごとの計算（有効ノードのみ）</th>
+            <td class="expr"><div class="node-list" id="exprNodes"></div></td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel about">
+      <h2>このデモについて</h2>
+      <p>
+        Cartesian Genetic Programming（CGP）は，式（プログラム）を格子状に並んだノードのグラフで表す遺伝的プログラミングです。
+        このデモでは n<sub>r</sub> 行 × n<sub>c</sub> 列（既定は 1 行 × 40 列）のノードを使い，目標関数に近い式を (1+4)-ES で探します。
+      </p>
+      <ul>
+        <li><b>遺伝子型</b>: N = n<sub>r</sub> × n<sub>c</sub> 個のノードに，列ごとに上から番号をつけます（1 列目が 1〜n<sub>r</sub>）。各ノードは「関数遺伝子 1 個＋接続遺伝子 2 個」の整数で表され，最後に出力遺伝子が 1 個つきます（長さ 3N + 1）。接続遺伝子はアドレス（0 = 入力 x，1〜N = ノード）を指します。</li>
+        <li><b>行数・列数</b>: ノードは左の列から右の列へ一方向にだけつながり，同じ列のノードどうしはつなげません。そのため，入力から出力までにたどれる関数ノードの数（式の深さ）は最大で n<sub>c</sub> 個です。ノードの総数が同じでも，行を増やして列を減らすと，浅く幅の広い式しか作れなくなります。</li>
+        <li><b>levels-back l</b>: 何列前までのノードにつなげるかを決めます。j 列目のノードは j−l 〜 j−1 列目のノードにつなげます。入力 x は 1 列目のすぐ左の列とみなすので，x に直接つなげるのは 1〜l 列目のノードだけです。出力遺伝子は l に関係なく，どのノード・入力にもつなげます。l = n<sub>c</sub> なら左のどの列にもつなげ，n<sub>r</sub> = 1，l = n<sub>c</sub> がいちばん自由な配置です。l = 1 にすると，すぐ左の列としかつながりません。</li>
+        <li><b>有効ノードと無効ノード</b>: 出力遺伝子から接続をたどって到達できるノードだけが計算に使われます（有効ノード）。それ以外の無効ノードは遺伝子として残っていますが，式には現れません。多くの場合，ノードの大半が無効です。</li>
+        <li><b>関数集合</b>: +, −, ×, 保護付き ÷（分母の絶対値が 10⁻⁹ 未満なら 1 を返す），sin, cos。sin と cos は 1 入力なので，第 2 接続遺伝子は使いません（遺伝子型では薄く表示）。グラフでノードに入る矢印は，左寄りが第 1 入力，右寄りが第 2 入力です（−, ÷ では順序が結果を変えます）。</li>
+        <li><b>問題</b>: 次の 4 種類から選べます。
+          (1) 多項式（Koza-1〜3，Nguyen-1〜4），(2) 三角関数を含む式（Nguyen-5, 6 など），(3) 分数式（Runge 関数など），(4) 関数集合では正確に作れない関数（eˣ，|x|，sin(πx)，Nguyen-7, 8）。
+          入力は x だけで定数の入力はないため，1 や 2 などの定数は x ÷ x や x ÷ x + x ÷ x のようにノードの組み合わせで作る必要があります。
+          (4) の問題は誤差が 10⁻⁶ まで下がらないことが多く，打ち切り世代まで進みます。関数集合を変えると，作れる式と作れない式が入れ替わる様子を確かめられます。</li>
+        <li><b>誤差（適応度）</b>: 問題の区間（多くは [−1, 1]。Nguyen-7 は [0, 2]，Nguyen-8 は [0, 4]）に等間隔に取った点で，二乗誤差の和 <span class="code">E = Σ (f(xᵢ) − ŷ(xᵢ))²</span> を最小化します。E &lt; 10⁻⁶ になったら解とみなして停止します（もう一度「開始」を押すと続行できます）。</li>
+        <li><b>(1+4)-ES</b>: 親 1 個から点突然変異で子を 4 個つくり，いちばん誤差の小さい子が親以下の誤差なら，その子を次の親にします。評価回数は 1 + 4 × 世代数です。</li>
+        <li><b>点突然変異</b>: 遺伝子全体の μ% をランダムに選び，その遺伝子がとりうる別の値に書き換えます。関数遺伝子・接続遺伝子・出力遺伝子のどれも同じ確率で選ばれるので，つながり方だけでなく各ノードの関数（+, sin など）も進化します。固定されているのはノードの個数と並び（格子）だけです。</li>
+        <li><b>中立的な変化</b>: 誤差が同じ子も採用するので，無効ノードの遺伝子は誤差を変えないまま変化し続けます（中立的な浮動）。無効部分にたまった変化が，あとの突然変異で有効になり，改善につながることがあります。チェックを外すと，誤差が厳密に下がった子しか採用しない場合と比べられます。</li>
+      </ul>
+      <p>
+        「木に展開した図」は，出力から接続をたどって有効ノードを木構造に書き直したもので，通常の GP（木構造 GP）の個体と同じ形です。
+        CGP では 1 つのノードを複数の場所から参照できるため，グラフでは 1 個のノードが木では何度も現れます（橙色）。
+        そのため，有効ノードが少なくても木は大きくなることがあります（200 ノードを超える場合は図を省略します）。
+        「グラフをそのまま書いた式」はこの木を 1 行に書いたもの，「整理した式」は +, −, × と定数での ÷ だけからなる部分を多項式として展開したものです。
+      </p>
+      <p class="ref">
+        参考: J. F. Miller and P. Thomson, “Cartesian Genetic Programming,” Proc. EuroGP 2000, LNCS 1802, pp. 121–132, 2000.
+        Koza-1〜3（quartic・quintic・sextic）は J. R. Koza, <i>Genetic Programming</i>（MIT Press, 1992）と <i>Genetic Programming II</i>（MIT Press, 1994）の記号回帰問題です。
+        Nguyen-1〜8 は N. Q. Uy et al., “Semantically-based crossover in genetic programming: application to real-valued symbolic regression,” <i>Genetic Programming and Evolvable Machines</i>, 12(2), 2011 の問題です（元の論文では区間内の一様乱数 20 点，このデモでは等間隔の点を使います）。
+      </p>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // =========================================================
+    // 1. 関数集合・目標関数・定数
+    // =========================================================
+    const PROTECT_EPS = 1e-9;
+    const FUNCTIONS = [
+      { key: 'add', label: '+', arity: 2, apply: (a, b) => a + b },
+      { key: 'sub', label: '−', arity: 2, apply: (a, b) => a - b },
+      { key: 'mul', label: '×', arity: 2, apply: (a, b) => a * b },
+      { key: 'div', label: '÷', arity: 2, apply: (a, b) => (Math.abs(b) < PROTECT_EPS ? 1 : a / b) },
+      { key: 'sin', label: 'sin', arity: 1, apply: (a) => Math.sin(a) },
+      { key: 'cos', label: 'cos', arity: 1, apply: (a) => Math.cos(a) },
+    ];
+
+    // 目標関数。group は選択欄の見出し，source は出典の問題名，note は選んだときに表示する説明。
+    // 区間は xMin, xMax（省略時は [−1, 1]）
+    const TARGET_GROUPS = [
+      { key: 'poly', label: '多項式（+, −, × で正確に作れる）' },
+      { key: 'trig', label: '三角関数を含む（sin, cos があれば正確に作れる）' },
+      { key: 'rational', label: '分数式（÷ があれば正確に作れる）' },
+      { key: 'approx', label: '関数集合では正確に作れない（近似になる）' },
+    ];
+    const TARGETS = {
+      quadratic: { group: 'poly', label: 'x² + x', fn: (x) => x * x + x,
+        note: 'いちばん簡単な問題です。+ と × で作れます。' },
+      nguyen1: { group: 'poly', label: 'x³ + x² + x', source: 'Nguyen-1', fn: (x) => x ** 3 + x ** 2 + x,
+        note: '+ と × で作れます。' },
+      quartic: { group: 'poly', label: 'x⁴ + x³ + x² + x', source: 'Koza-1 / Nguyen-2', fn: (x) => x ** 4 + x ** 3 + x ** 2 + x,
+        note: 'Koza の quartic。+ と × で作れます。' },
+      nguyen3: { group: 'poly', label: 'x⁵ + x⁴ + x³ + x² + x', source: 'Nguyen-3', fn: (x) => x ** 5 + x ** 4 + x ** 3 + x ** 2 + x,
+        note: '+ と × で作れます。quartic より 1 次高い問題です。' },
+      nguyen4: { group: 'poly', label: 'x⁶ + x⁵ + x⁴ + x³ + x² + x', source: 'Nguyen-4', fn: (x) => x ** 6 + x ** 5 + x ** 4 + x ** 3 + x ** 2 + x,
+        note: '+ と × で作れます。次数が高く，多項式の中では難しい問題です。' },
+      quintic: { group: 'poly', label: 'x⁵ − 2x³ + x', source: 'Koza-2', fn: (x) => x ** 5 - 2 * x ** 3 + x,
+        note: '係数 2 は x³ + x³ のように足し算で作ります。多項式の中では難しい問題です。' },
+      sextic: { group: 'poly', label: 'x⁶ − 2x⁴ + x²', source: 'Koza-3', fn: (x) => x ** 6 - 2 * x ** 4 + x ** 2,
+        note: '(x³ − x)² と同じ式です。値の範囲が 0〜0.15 と小さい問題です。' },
+      sin: { group: 'trig', label: 'sin(x)', fn: (x) => Math.sin(x),
+        note: '関数集合に sin があれば 1 ノードで作れます。sin を外すと多項式などで近似することになります。' },
+      sinPlusX: { group: 'trig', label: 'sin(x) + x', fn: (x) => Math.sin(x) + x,
+        note: 'sin と + で作れます（GP 回帰デモと同じ式）。' },
+      nguyen5: { group: 'trig', label: 'sin(x²)·cos(x) − 1', source: 'Nguyen-5', fn: (x) => Math.sin(x * x) * Math.cos(x) - 1,
+        note: 'sin, cos, ×, − が必要です。定数 1 は x ÷ x や cos(x − x) などで作ります。誤差 10⁻³ 前後の近似で止まりやすい，難しい問題です。' },
+      nguyen6: { group: 'trig', label: 'sin(x) + sin(x + x²)', source: 'Nguyen-6', fn: (x) => Math.sin(x) + Math.sin(x + x * x),
+        note: 'sin, +, × が必要です。近似で止まることが多い，難しめの問題です。' },
+      rational: { group: 'rational', label: 'x ÷ (1 + x²)', fn: (x) => x / (1 + x * x),
+        note: '÷ が必要です。定数 1 は x ÷ x などで作ります。sin, cos を外すと見つかりやすくなります。' },
+      runge: { group: 'rational', label: '1 ÷ (1 + 25x²)', source: 'Runge 関数', fn: (x) => 1 / (1 + 25 * x * x),
+        note: '÷ が必要です。係数 25 を 1 の足し算・掛け算で作る必要があり，難しい問題です。sin, cos を外すと見つかりやすくなります。' },
+      exp: { group: 'approx', label: 'eˣ', fn: (x) => Math.exp(x),
+        note: '関数集合に exp がないため，多項式などで近似することになります。' },
+      abs: { group: 'approx', label: '|x|', fn: (x) => Math.abs(x),
+        note: 'x = 0 で折れ曲がる関数です。滑らかな式で近似することになります。' },
+      sinPi: { group: 'approx', label: 'sin(πx)', fn: (x) => Math.sin(Math.PI * x),
+        note: '定数 π は 1 の組み合わせ（分数）では正確に作れないため，近い値で近似することになります。π に十分近い分数を作れると，誤差が 10⁻⁶ を下回ることもあります。' },
+      nguyen7: { group: 'approx', label: 'log(x+1) + log(x²+1)', source: 'Nguyen-7', xMin: 0, xMax: 2,
+        fn: (x) => Math.log(x + 1) + Math.log(x * x + 1),
+        note: '関数集合に log がないため近似になります。' },
+      nguyen8: { group: 'approx', label: '√x', source: 'Nguyen-8', xMin: 0, xMax: 4, fn: (x) => Math.sqrt(x),
+        note: '関数集合に √ がないため近似になります。x = 0 付近で急に立ち上がる形を近似するのが難しい問題です。' },
+    };
+    function getTargetRange(key) {
+      const t = TARGETS[key];
+      return { xMin: t.xMin ?? -1, xMax: t.xMax ?? 1 };
+    }
+
+    const N_INPUTS = 1;          // 入力は x のみ（アドレス 0）
+    const LAMBDA = 4;            // (1+4)-ES の子の数
+    const SOLVED_ERROR = 1e-6;   // これ未満で解とみなす
+    const MAX_EXPR_LENGTH = 600; // 数式表示の上限文字数
+    const MAX_POLY_DEGREE = 40;  // 多項式として整理する次数の上限
+    const MAX_TREE_NODES = 200;  // 木の図を描くノード数の上限
+    const LOG_FLOOR = -12;       // 誤差グラフの下限（10^-12）
+
+    const $ = (id) => document.getElementById(id);
+    const randomInt = (n) => Math.floor(Math.random() * n);
+    const randomChoice = (arr) => arr[randomInt(arr.length)];
+
+    // =========================================================
+    // 2. CGP の遺伝子型
+    //    ノード数 N = nr × nc。ノード k（0 始まり）は列ごとに上から並べる: k = 列 × nr + 行
+    //    [f1, a1, b1, f2, a2, b2, ..., fN, aN, bN, out]
+    //    アドレス 0 = 入力 x，アドレス k+1 = ノード k
+    // =========================================================
+    function makeShape(nRows, nCols, levelsBack) {
+      return { nRows, nCols, nNodes: nRows * nCols, levelsBack: Math.min(nCols, Math.max(1, levelsBack)) };
+    }
+    function getGenomeLength(nNodes) { return 3 * nNodes + 1; }
+    function getNodeAddress(k) { return N_INPUTS + k; }
+    function getNodeColumn(k, nRows) { return Math.floor(k / nRows); }
+
+    // 接続遺伝子がとりうる値の範囲 [min, max)（Miller の定義）。
+    // 列 j（0 始まり）のノードは j−l 〜 j−1 列のノードにつなげる（同じ列は不可）。
+    // 入力 x は 0 列目のすぐ左にあるとみなし，j < l の列だけが x に直接つなげる
+    function getConnectionRange(k, shape) {
+      const col = getNodeColumn(k, shape.nRows);
+      const max = N_INPUTS + col * shape.nRows;
+      const min = col >= shape.levelsBack ? N_INPUTS + (col - shape.levelsBack) * shape.nRows : 0;
+      return { min, max };
+    }
+
+    function createRandomGenome(shape, funcIds) {
+      const g = new Int32Array(getGenomeLength(shape.nNodes));
+      for (let k = 0; k < shape.nNodes; k++) {
+        const { min, max } = getConnectionRange(k, shape);
+        g[3 * k] = randomChoice(funcIds);
+        g[3 * k + 1] = min + randomInt(max - min);
+        g[3 * k + 2] = min + randomInt(max - min);
+      }
+      g[3 * shape.nNodes] = randomInt(N_INPUTS + shape.nNodes);
+      return g;
+    }
+
+    // 出力から逆向きにたどり，計算に使われるノード（有効ノード）に印をつける
+    // （接続は必ず左の列＝小さいアドレスに向くので，番号の大きい方から 1 回なめればよい）
+    function findActiveNodes(g, nNodes) {
+      const active = new Uint8Array(nNodes);
+      const out = g[3 * nNodes];
+      if (out >= N_INPUTS) active[out - N_INPUTS] = 1;
+      for (let k = nNodes - 1; k >= 0; k--) {
+        if (!active[k]) continue;
+        const a = g[3 * k + 1];
+        const b = g[3 * k + 2];
+        if (a >= N_INPUTS) active[a - N_INPUTS] = 1;
+        if (FUNCTIONS[g[3 * k]].arity === 2 && b >= N_INPUTS) active[b - N_INPUTS] = 1;
+      }
+      return active;
+    }
+
+    function countActive(active) {
+      let n = 0;
+      for (let k = 0; k < active.length; k++) n += active[k];
+      return n;
+    }
+
+    // その遺伝子が出力の計算に使われているか（出力遺伝子・有効ノードの遺伝子）
+    function isGeneUsed(g, active, nNodes, pos) {
+      if (pos === 3 * nNodes) return true;
+      const k = Math.floor(pos / 3);
+      if (!active[k]) return false;
+      if (pos % 3 === 2 && FUNCTIONS[g[3 * k]].arity === 1) return false;
+      return true;
+    }
+
+    // 有効ノードだけを左から順に計算する
+    function evaluateGenome(g, nNodes, active, x, buf) {
+      buf[0] = x;
+      for (let k = 0; k < nNodes; k++) {
+        if (!active[k]) continue;
+        const base = 3 * k;
+        buf[getNodeAddress(k)] = FUNCTIONS[g[base]].apply(buf[g[base + 1]], buf[g[base + 2]]);
+      }
+      return buf[g[3 * nNodes]];
+    }
+
+    // 二乗誤差の和（非有限値は ∞ として扱う）
+    function computeError(g, nNodes, active, data, buf) {
+      let sse = 0;
+      for (let i = 0; i < data.xs.length; i++) {
+        const d = evaluateGenome(g, nNodes, active, data.xs[i], buf) - data.ys[i];
+        sse += d * d;
+      }
+      return Number.isFinite(sse) ? sse : Infinity;
+    }
+
+    // 問題の区間に等間隔に nPoints 点を取る
+    function makeDataset(targetKey, nPoints) {
+      const { xMin, xMax } = getTargetRange(targetKey);
+      const xs = [];
+      const ys = [];
+      for (let i = 0; i < nPoints; i++) {
+        const x = xMin + (xMax - xMin) * i / (nPoints - 1);
+        xs.push(x);
+        ys.push(TARGETS[targetKey].fn(x));
+      }
+      return { xs, ys };
+    }
+
+    // =========================================================
+    // 3. 点突然変異と (1+4)-ES
+    // =========================================================
+    function getMutationCount(nNodes, ratePercent) {
+      const len = getGenomeLength(nNodes);
+      return Math.max(1, Math.min(len, Math.round(len * ratePercent / 100)));
+    }
+
+    // 0..range-1 のうち current 以外の値を一様に選ぶ
+    function pickDifferent(current, range) {
+      if (range <= 1) return current;
+      let v = randomInt(range - 1);
+      if (v >= current) v += 1;
+      return v;
+    }
+
+    function mutateGene(g, pos, shape, funcIds) {
+      if (pos === 3 * shape.nNodes) {
+        g[pos] = pickDifferent(g[pos], N_INPUTS + shape.nNodes);
+        return;
+      }
+      const k = Math.floor(pos / 3);
+      if (pos % 3 === 0) {
+        const idx = Math.max(0, funcIds.indexOf(g[pos]));
+        g[pos] = funcIds[pickDifferent(idx, funcIds.length)];
+      } else {
+        const { min, max } = getConnectionRange(k, shape);
+        g[pos] = min + pickDifferent(g[pos] - min, max - min);
+      }
+    }
+
+    function mutateGenome(parent, shape, funcIds, ratePercent) {
+      const child = parent.slice();
+      const count = getMutationCount(shape.nNodes, ratePercent);
+      const picked = new Set();
+      while (picked.size < count) picked.add(randomInt(child.length));
+      picked.forEach((pos) => mutateGene(child, pos, shape, funcIds));
+      return child;
+    }
+
+    function diffGenes(a, b) {
+      const changed = [];
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) changed.push(i);
+      return changed;
+    }
+
+    // 1 世代進める。opts = { rate, allowNeutral }
+    function stepGeneration(opts) {
+      const s = state;
+      const nNodes = s.shape.nNodes;
+      let bestChildren = [];
+      let bestErr = Infinity;
+      for (let i = 0; i < LAMBDA; i++) {
+        const genome = mutateGenome(s.parent, s.shape, s.funcIds, opts.rate);
+        const active = findActiveNodes(genome, nNodes);
+        const err = computeError(genome, nNodes, active, s.data, s.buf);
+        if (bestChildren.length === 0 || err < bestErr) {
+          bestChildren = [{ genome, active, err }];
+          bestErr = err;
+        } else if (err === bestErr) {
+          bestChildren.push({ genome, active, err });
+        }
+      }
+      s.gen += 1;
+
+      const improved = bestErr < s.parentError;
+      const neutral = !improved && opts.allowNeutral && bestErr === s.parentError;
+      if (improved || neutral) {
+        const chosen = randomChoice(bestChildren);
+        const changed = diffGenes(s.parent, chosen.genome);
+        const touchesUsed = changed.some((pos) =>
+          isGeneUsed(s.parent, s.parentActive, nNodes, pos) || isGeneUsed(chosen.genome, chosen.active, nNodes, pos));
+        s.parent = chosen.genome;
+        s.parentActive = chosen.active;
+        s.parentError = chosen.err;
+        if (improved) {
+          s.improvements += 1;
+          s.lastImproveGen = s.gen;
+        } else {
+          s.neutralMoves += 1;
+          if (!touchesUsed) s.silentMoves += 1;
+        }
+        s.changedGenes = new Set(changed);
+        s.lastChange = { gen: s.gen, improved, touchesUsed, count: changed.length };
+        s.version += 1;
+      }
+      s.history.push(s.parentError);
+
+      if (s.solvedGen === null && s.parentError < SOLVED_ERROR) {
+        s.solvedGen = s.gen;
+        return 'solved';
+      }
+      return 'continue';
+    }
+
+    // =========================================================
+    // 4. 数式への変換（多項式部分は展開して整理する）
+    // =========================================================
+    const SUPERSCRIPTS = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '-': '⁻' };
+    function toSuperscript(n) {
+      return String(n).split('').map((ch) => SUPERSCRIPTS[ch] || ch).join('');
+    }
+
+    // 末尾の 0 を除く。係数が極端に大きい・有限でないときは多項式として扱わない（null）
+    function trimPoly(p) {
+      if (p.some((c) => !Number.isFinite(c) || Math.abs(c) > 1e100)) return null;
+      const q = p.slice();
+      while (q.length > 1 && Math.abs(q[q.length - 1]) < 1e-12) q.pop();
+      if (q.length === 1 && Math.abs(q[0]) < 1e-12) q[0] = 0;
+      return q;
+    }
+    function polyAdd(p, q, sign) {
+      const r = new Array(Math.max(p.length, q.length)).fill(0);
+      for (let i = 0; i < r.length; i++) r[i] = (p[i] || 0) + sign * (q[i] || 0);
+      return trimPoly(r);
+    }
+    function polyMul(p, q) {
+      const deg = (p.length - 1) + (q.length - 1);
+      if (deg > MAX_POLY_DEGREE) return null;
+      const r = new Array(deg + 1).fill(0);
+      for (let i = 0; i < p.length; i++) for (let j = 0; j < q.length; j++) r[i + j] += p[i] * q[j];
+      return trimPoly(r);
+    }
+    function isZeroPoly(p) { return p.length === 1 && p[0] === 0; }
+    function polyEquals(p, q) { return p.length === q.length && p.every((c, i) => Math.abs(c - q[i]) < 1e-12); }
+
+    // 多項式として表せる場合は係数配列を返す（表せなければ null）
+    function combinePoly(key, A, B) {
+      const pa = A.poly;
+      const pb = B ? B.poly : null;
+      const sameText = B && A.simp.text !== null && A.simp.text === B.simp.text;
+      switch (key) {
+        case 'add': return pa && pb ? polyAdd(pa, pb, 1) : null;
+        case 'sub':
+          if (pa && pb) return polyAdd(pa, pb, -1);
+          return sameText ? [0] : null;
+        case 'mul':
+          if ((pa && isZeroPoly(pa)) || (pb && isZeroPoly(pb))) return [0];
+          return pa && pb ? polyMul(pa, pb) : null;
+        case 'div':
+          if (pa && pb) {
+            // 保護付き除算: 分母が恒等的に 0 なら常に 1，分子と分母が同じ式なら常に 1
+            if (isZeroPoly(pb) || polyEquals(pa, pb)) return [1];
+            if (pb.length === 1) return Math.abs(pb[0]) < PROTECT_EPS ? [1] : trimPoly(pa.map((c) => c / pb[0]));
+            return null;
+          }
+          return sameText ? [1] : null;
+        case 'sin': return pa && isZeroPoly(pa) ? [0] : null;
+        case 'cos': return pa && isZeroPoly(pa) ? [1] : null;
+        default: return null;
+      }
+    }
+
+    // 係数の表示。10⁹ 未満の整数はそのまま，それ以外は有効数字 6 桁。
+    // とても大きい・小さい値は 4.836×10²⁴ のように書く（1e+24 のような表記を避ける）
+    function formatCoefficient(c) {
+      const mag = Math.abs(c);
+      const scientific = () => {
+        const [mantissa, exponent] = c.toExponential(3).split('e');
+        return `${Number(mantissa)}×10${toSuperscript(Number(exponent))}`;
+      };
+      if (mag > 0 && mag < 1e-4) return scientific();
+      const r = Math.round(c);
+      if (mag < 1e9 && Math.abs(c - r) < 1e-9) return String(r);
+      if (mag >= 1e6) return scientific();
+      return String(Number(c.toPrecision(6)));
+    }
+
+    // 戻り値 { text, prec, op }。prec: 1 = 加減, 2 = 乗除, 3 = それ以上分けられない項
+    function formatPolynomial(p) {
+      const terms = [];
+      for (let d = p.length - 1; d >= 0; d--) {
+        const c = p[d];
+        if (Math.abs(c) < 1e-12) continue;
+        const mag = Math.abs(c);
+        const coef = d > 0 && Math.abs(mag - 1) < 1e-12 ? '' : formatCoefficient(mag);
+        const power = d === 0 ? '' : (d === 1 ? 'x' : 'x' + toSuperscript(d));
+        terms.push({ neg: c < 0, body: coef + power, atom: coef === '' || d === 0 });
+      }
+      if (terms.length === 0) return { text: '0', prec: 3, op: null };
+      let text = (terms[0].neg ? '−' : '') + terms[0].body;
+      for (let i = 1; i < terms.length; i++) text += (terms[i].neg ? ' − ' : ' + ') + terms[i].body;
+      if (terms[0].neg) return { text, prec: 1, op: 'neg' };
+      if (terms.length > 1) return { text, prec: 1, op: 'add' };
+      return terms[0].atom ? { text, prec: 3, op: null } : { text, prec: 2, op: 'mul' };
+    }
+
+    // 戻り値 { text, prec, op, chainDiv }。chainDiv: 括弧の外の ×÷ の並びに ÷ を含むか
+    // （保護付き ÷ では a × (b ÷ c) と a × b ÷ c が一致しないため，右側に ÷ を含む並びが来たら括弧をつける）
+    function combineText(func, A, B) {
+      const tooLong = { text: null, prec: 3, op: null, chainDiv: false };
+      if (A.text === null || (func.arity === 2 && B.text === null)) return tooLong;
+      let text;
+      let prec;
+      let op;
+      let chainDiv = false;
+      if (func.arity === 1) {
+        text = `${func.label}(${A.text})`;
+        prec = 3;
+        op = null;
+      } else {
+        prec = func.key === 'add' || func.key === 'sub' ? 1 : 2;
+        op = func.key;
+        const leftParen = A.prec < prec;
+        const rightParen = B.prec < prec || B.op === 'neg' ||
+          (B.prec === prec && (func.key === 'sub' || func.key === 'div' || Boolean(B.chainDiv)));
+        const left = leftParen ? `(${A.text})` : A.text;
+        const right = rightParen ? `(${B.text})` : B.text;
+        text = `${left} ${func.label} ${right}`;
+        if (prec === 2) {
+          chainDiv = func.key === 'div' ||
+            (!leftParen && A.prec === 2 && Boolean(A.chainDiv)) ||
+            (!rightParen && B.prec === 2 && Boolean(B.chainDiv));
+        }
+      }
+      return text.length > MAX_EXPR_LENGTH ? tooLong : { text, prec, op, chainDiv };
+    }
+
+    // 出力ノードの { raw, simp, poly } を返す
+    function buildExpressions(g, nNodes, active) {
+      const info = new Array(N_INPUTS + nNodes);
+      const xText = { text: 'x', prec: 3, op: null };
+      info[0] = { raw: xText, simp: xText, poly: [0, 1] };
+      for (let k = 0; k < nNodes; k++) {
+        if (!active[k]) continue;
+        const func = FUNCTIONS[g[3 * k]];
+        const A = info[g[3 * k + 1]];
+        const B = func.arity === 2 ? info[g[3 * k + 2]] : null;
+        const raw = combineText(func, A.raw, B && B.raw);
+        const poly = combinePoly(func.key, A, B);
+        const simp = poly ? formatPolynomial(poly) : combineText(func, A.simp, B && B.simp);
+        info[getNodeAddress(k)] = { raw, simp, poly };
+      }
+      return info[g[3 * nNodes]];
+    }
+
+    function listNodeFormulas(g, nNodes, active) {
+      const name = (addr) => (addr < N_INPUTS ? 'x' : 'n' + addr);
+      const lines = [];
+      for (let k = 0; k < nNodes; k++) {
+        if (!active[k]) continue;
+        const func = FUNCTIONS[g[3 * k]];
+        const a = name(g[3 * k + 1]);
+        const lhs = name(getNodeAddress(k));
+        lines.push(func.arity === 2
+          ? `${lhs} = ${a} ${func.label} ${name(g[3 * k + 2])}`
+          : `${lhs} = ${func.label}(${a})`);
+      }
+      lines.push(`y = ${name(g[3 * nNodes])}`);
+      return lines;
+    }
+
+    // ---------- 木への展開 ----------
+    // 出力を根として木に展開したときのノード数と深さ（共有ノードは何度でも数える）
+    function measureTree(g, nNodes, active) {
+      const size = new Float64Array(N_INPUTS + nNodes);
+      const depth = new Int32Array(N_INPUTS + nNodes);
+      size[0] = 1;
+      depth[0] = 1;
+      for (let k = 0; k < nNodes; k++) {
+        if (!active[k]) continue;
+        const func = FUNCTIONS[g[3 * k]];
+        const a = g[3 * k + 1];
+        const b = g[3 * k + 2];
+        const addr = getNodeAddress(k);
+        size[addr] = 1 + size[a] + (func.arity === 2 ? size[b] : 0);
+        depth[addr] = 1 + Math.max(depth[a], func.arity === 2 ? depth[b] : 0);
+      }
+      const out = g[3 * nNodes];
+      return { size: size[out], depth: depth[out] };
+    }
+
+    // 木のレイアウト。葉に左から番号をふり，親は子の中央に置く（GP 回帰デモと同じ方法）
+    function buildTreeLayout(g, nNodes) {
+      let leafIndex = 0;
+      let maxLevel = 0;
+      const uses = new Map(); // アドレス → 木の中に現れる回数
+      function visit(addr, level) {
+        maxLevel = Math.max(maxLevel, level);
+        uses.set(addr, (uses.get(addr) || 0) + 1);
+        const children = [];
+        let label = 'x';
+        if (addr >= N_INPUTS) {
+          const k = addr - N_INPUTS;
+          const func = FUNCTIONS[g[3 * k]];
+          label = func.label;
+          children.push(visit(g[3 * k + 1], level + 1));
+          if (func.arity === 2) children.push(visit(g[3 * k + 2], level + 1));
+        }
+        const x = children.length
+          ? children.reduce((sum, child) => sum + child.x, 0) / children.length
+          : leafIndex++;
+        return { addr, label, level, x, children };
+      }
+      const root = visit(g[3 * nNodes], 0);
+      const nodes = [];
+      const edges = [];
+      (function flatten(cur, parent) {
+        nodes.push(cur);
+        if (parent) edges.push([parent, cur]);
+        cur.children.forEach((child) => flatten(child, cur));
+      })(root, null);
+      return { root, nodes, edges, uses, leafCount: Math.max(leafIndex, 1), levels: maxLevel + 1 };
+    }
+
+    // =========================================================
+    // 5. 状態と操作
+    // =========================================================
+    const state = {
+      shape: makeShape(1, 40, 40),
+      funcIds: [0, 1, 2, 3, 4, 5],
+      targetKey: 'quartic',
+      data: null,
+      buf: null,
+      parent: null,
+      parentActive: null,
+      parentError: Infinity,
+      gen: 0,
+      history: [],
+      improvements: 0,
+      neutralMoves: 0,
+      silentMoves: 0,
+      lastImproveGen: 0,
+      solvedGen: null,
+      changedGenes: new Set(),
+      lastChange: null,
+      version: 0,
+      renderedVersion: -1,
+      running: false,
+      rafId: null,
+      lastFrameTime: null,
+      genBudget: 0,
+    };
+
+    // 入力欄を読む。writeBack が true のときだけ範囲外の値を欄に書き戻す
+    // （実行中の毎フレームの読み取りで，入力途中の値を上書きしないため）
+    function readInt(id, min, max, fallback, writeBack = true) {
+      const el = $(id);
+      let v = parseInt(el.value, 10);
+      if (!Number.isFinite(v)) v = fallback;
+      v = Math.min(max, Math.max(min, v));
+      if (writeBack) el.value = v;
+      return v;
+    }
+    function readMutationRate(writeBack = false) { return readInt('mutRate', 1, 20, 4, writeBack); }
+    function readMaxGen(writeBack = false) { return readInt('maxGen', 1, 200000, 10000, writeBack); }
+    function readSpeed() { return parseInt($('speed').value, 10) || 60; }
+
+    function formatInterval(targetKey) {
+      const { xMin, xMax } = getTargetRange(targetKey);
+      const fmt = (v) => String(v).replace('-', '−');
+      return `[${fmt(xMin)}, ${fmt(xMax)}]`;
+    }
+
+    // 目標関数の選択欄を TARGET_GROUPS ごとの見出し（optgroup）つきで作る
+    function populateTargetSelect(defaultKey) {
+      const select = $('target');
+      const groups = TARGET_GROUPS.map((group) => {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = group.label;
+        Object.entries(TARGETS)
+          .filter(([, t]) => t.group === group.key)
+          .forEach(([key, t]) => {
+            const option = document.createElement('option');
+            option.value = key;
+            option.textContent = t.source ? `${t.label}（${t.source}）` : t.label;
+            option.selected = key === defaultKey;
+            optgroup.append(option);
+          });
+        return optgroup;
+      });
+      select.replaceChildren(...groups);
+    }
+
+    function getEnabledFunctionIds() {
+      return Array.from(document.querySelectorAll('#funcSet input[type="checkbox"]'))
+        .filter((cb) => cb.checked)
+        .map((cb) => parseInt(cb.dataset.func, 10));
+    }
+
+    function setRunState(text, kind) {
+      const el = $('runState');
+      el.textContent = text;
+      el.className = 'run-state' + (kind ? ' ' + kind : '');
+    }
+
+    function updateMutationNote() {
+      const nNodes = state.shape.nNodes;
+      const count = getMutationCount(nNodes, readMutationRate(true));
+      $('mutNote').textContent = `子 1 個あたり ${count} / ${getGenomeLength(nNodes)} 遺伝子を変更`;
+    }
+
+    function stopRunning() {
+      state.running = false;
+      if (state.rafId !== null) cancelAnimationFrame(state.rafId);
+      state.rafId = null;
+      $('btnStart').textContent = '開始';
+    }
+
+    function resetAll() {
+      stopRunning();
+      const s = state;
+      const nRows = readInt('nRows', 1, 8, 1);
+      const nCols = readInt('nCols', 2, 100, 40);
+      // levels-back: 「l = nc」にチェックがあれば列数に合わせ，なければ 1〜nc の範囲で入力値を使う
+      const lbInput = $('levelsBack');
+      const lbFull = $('levelsBackFull').checked;
+      lbInput.max = nCols;
+      lbInput.disabled = lbFull;
+      if (lbFull) lbInput.value = nCols;
+      s.shape = makeShape(nRows, nCols, readInt('levelsBack', 1, nCols, nCols));
+      const nNodes = s.shape.nNodes;
+      const nPoints = readInt('nPoints', 5, 100, 20);
+      s.targetKey = $('target').value;
+      s.funcIds = getEnabledFunctionIds();
+      s.data = makeDataset(s.targetKey, nPoints);
+      s.buf = new Float64Array(N_INPUTS + nNodes);
+      s.parent = createRandomGenome(s.shape, s.funcIds);
+      s.parentActive = findActiveNodes(s.parent, nNodes);
+      s.parentError = computeError(s.parent, nNodes, s.parentActive, s.data, s.buf);
+      s.gen = 0;
+      s.history = [s.parentError];
+      s.improvements = 0;
+      s.neutralMoves = 0;
+      s.silentMoves = 0;
+      s.lastImproveGen = 0;
+      s.solvedGen = s.parentError < SOLVED_ERROR ? 0 : null;
+      s.changedGenes = new Set();
+      s.lastChange = null;
+      s.version += 1;
+      $('nodeTotal').textContent = nNodes;
+      const target = TARGETS[s.targetKey];
+      const interval = formatInterval(s.targetKey);
+      $('intervalNote').textContent = `区間 ${interval} に等間隔`;
+      $('targetNote').textContent =
+        `問題: f(x) = ${target.label}${target.source ? `（${target.source}）` : ''}，区間 ${interval}。${target.note}`;
+      $('exprTarget').textContent = `f(x) = ${target.label}（区間 ${interval}）`;
+      updateMutationNote();
+      if (s.solvedGen === 0) setRunState('初期個体がすでに解です', 'solved');
+      else setRunState('停止中');
+      drawAll();
+    }
+
+    function finishBySolution() {
+      stopRunning();
+      const evals = (1 + LAMBDA * state.gen).toLocaleString();
+      setRunState(`解を発見（第 ${state.gen} 世代，評価 ${evals} 回）`, 'solved');
+    }
+
+    function runFrame(t) {
+      if (!state.running) return;
+      if (state.lastFrameTime === null) state.lastFrameTime = t;
+      const dt = Math.min(0.25, (t - state.lastFrameTime) / 1000);
+      state.lastFrameTime = t;
+      state.genBudget += dt * readSpeed();
+      const n = Math.floor(state.genBudget);
+      state.genBudget -= n;
+
+      const opts = { rate: readMutationRate(), allowNeutral: $('allowNeutral').checked };
+      const maxGen = readMaxGen();
+      let stop = null;
+      for (let i = 0; i < n; i++) {
+        if (state.gen >= maxGen) { stop = 'limit'; break; }
+        if (stepGeneration(opts) === 'solved') { stop = 'solved'; break; }
+      }
+      if (state.gen >= maxGen && !stop) stop = 'limit';
+      if (n > 0 || stop) drawAll();
+      if (stop === 'solved') { finishBySolution(); return; }
+      if (stop === 'limit') {
+        stopRunning();
+        setRunState(`打ち切り（${state.gen} 世代）`, 'limit');
+        return;
+      }
+      state.rafId = requestAnimationFrame(runFrame);
+    }
+
+    function toggleRun() {
+      if (state.running) {
+        stopRunning();
+        setRunState('停止中');
+        return;
+      }
+      if (state.gen >= readMaxGen(true)) {
+        setRunState('打ち切り世代に達しています（打ち切り世代を増やすと続行できます）', 'limit');
+        return;
+      }
+      state.running = true;
+      state.lastFrameTime = null;
+      state.genBudget = 0;
+      $('btnStart').textContent = '停止';
+      setRunState(state.solvedGen !== null ? '実行中（解を発見済み。中立的な変化を観察中）' : '実行中', 'running');
+      state.rafId = requestAnimationFrame(runFrame);
+    }
+
+    function stepOnce() {
+      stopRunning();
+      const opts = { rate: readMutationRate(), allowNeutral: $('allowNeutral').checked };
+      const result = stepGeneration(opts);
+      drawAll();
+      if (result === 'solved') finishBySolution();
+      else setRunState('停止中（1 世代ずつ実行）');
+    }
+
+    // =========================================================
+    // 6. 描画
+    // =========================================================
+    function setupCanvas(canvas) {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      return { ctx, w, h };
+    }
+
+    function niceStep(range, count) {
+      const raw = range / Math.max(1, count);
+      const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+      const norm = raw / mag;
+      const nice = norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10;
+      return nice * mag;
+    }
+
+    function makeTicks(min, max, count, minStep) {
+      const step = Math.max(minStep || 0, niceStep(max - min, count));
+      const ticks = [];
+      for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-9; v += step) {
+        ticks.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+      }
+      return { ticks, step };
+    }
+
+    function formatTick(v, step) {
+      const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+      return String(Number(v.toFixed(digits))).replace('-', '−');
+    }
+
+    function drawFrame(ctx, area) {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(area.left, area.top, area.width, area.height);
+      ctx.strokeStyle = '#d1d5db';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(area.left + 0.5, area.top + 0.5, area.width - 1, area.height - 1);
+    }
+
+    function drawCurve() {
+      const { ctx, w, h } = setupCanvas($('curveCanvas'));
+      const s = state;
+      if (!s.parent) return;
+      const area = { left: 46, top: 12, width: w - 58, height: h - 42 };
+      const N = 241;
+      const target = TARGETS[s.targetKey].fn;
+      const { xMin, xMax } = getTargetRange(s.targetKey);
+      const xs = [];
+      const tY = [];
+      const bY = [];
+      for (let i = 0; i < N; i++) {
+        const x = xMin + (xMax - xMin) * i / (N - 1);
+        xs.push(x);
+        tY.push(target(x));
+        bY.push(evaluateGenome(s.parent, s.shape.nNodes, s.parentActive, x, s.buf));
+      }
+
+      // 縦軸の範囲: 目標関数を基準に，最良個体の曲線も（はみ出しすぎない範囲で）含める
+      let tMin = Math.min(...tY, ...s.data.ys);
+      let tMax = Math.max(...tY, ...s.data.ys);
+      const span = Math.max(tMax - tMin, 0.5);
+      let yMin = tMin - 0.1 * span;
+      let yMax = tMax + 0.1 * span;
+      bY.forEach((v) => {
+        if (!Number.isFinite(v)) return;
+        yMin = Math.min(yMin, Math.max(v, tMin - span));
+        yMax = Math.max(yMax, Math.min(v, tMax + span));
+      });
+
+      const X = (x) => area.left + (x - xMin) / (xMax - xMin) * area.width;
+      const Y = (y) => area.top + area.height - (y - yMin) / (yMax - yMin) * area.height;
+
+      drawFrame(ctx, area);
+      ctx.font = '11px Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = '#6b7280';
+
+      // 目盛りと格子
+      const yt = makeTicks(yMin, yMax, 5);
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      yt.ticks.forEach((v) => {
+        const py = Y(v);
+        ctx.strokeStyle = v === 0 ? '#9ca3af' : '#f1f5f9';
+        ctx.beginPath(); ctx.moveTo(area.left, py); ctx.lineTo(area.left + area.width, py); ctx.stroke();
+        ctx.fillText(formatTick(v, yt.step), area.left - 6, py);
+      });
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      const xt = makeTicks(xMin, xMax, 4);
+      xt.ticks.forEach((v) => {
+        const px = X(v);
+        ctx.strokeStyle = v === 0 ? '#9ca3af' : '#f1f5f9';
+        ctx.beginPath(); ctx.moveTo(px, area.top); ctx.lineTo(px, area.top + area.height); ctx.stroke();
+        ctx.fillText(formatTick(v, xt.step), px, area.top + area.height + 6);
+      });
+      ctx.fillText('x', area.left + area.width / 2, area.top + area.height + 18);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(area.left, area.top, area.width, area.height);
+      ctx.clip();
+
+      const drawLine = (ys, color, width) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        let pen = false;
+        for (let i = 0; i < N; i++) {
+          if (!Number.isFinite(ys[i])) { pen = false; continue; }
+          const py = Y(Math.max(yMin - span, Math.min(yMax + span, ys[i])));
+          if (pen) ctx.lineTo(X(xs[i]), py); else ctx.moveTo(X(xs[i]), py);
+          pen = true;
+        }
+        ctx.stroke();
+      };
+      drawLine(tY, '#9ca3af', 2);
+
+      ctx.fillStyle = '#111827';
+      for (let i = 0; i < s.data.xs.length; i++) {
+        ctx.beginPath();
+        ctx.arc(X(s.data.xs[i]), Y(s.data.ys[i]), 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      drawLine(bY, '#10b981', 2.5);
+      ctx.restore();
+    }
+
+    function drawHistory() {
+      const { ctx, w, h } = setupCanvas($('historyCanvas'));
+      const hist = state.history;
+      if (!hist.length) return;
+      const area = { left: 52, top: 12, width: w - 80, height: h - 42 };
+      const toLog = (e) => Math.log10(Math.min(1e12, Math.max(Math.pow(10, LOG_FLOOR), e)));
+
+      let lmin = Infinity;
+      let lmax = -Infinity;
+      hist.forEach((e) => { const v = toLog(e); lmin = Math.min(lmin, v); lmax = Math.max(lmax, v); });
+      const bottom = Math.min(Math.floor(lmin), -7);
+      const top = Math.max(Math.ceil(lmax), bottom + 1);
+      const genMax = Math.max(hist.length - 1, 10);
+
+      const X = (gen) => area.left + gen / genMax * area.width;
+      const Y = (lv) => area.top + (top - lv) / (top - bottom) * area.height;
+
+      drawFrame(ctx, area);
+      ctx.font = '11px Segoe UI, system-ui, sans-serif';
+      ctx.fillStyle = '#6b7280';
+
+      const decadeStep = Math.max(1, Math.ceil((top - bottom) / 7));
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let d = top; d >= bottom; d -= decadeStep) {
+        const py = Y(d);
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.beginPath(); ctx.moveTo(area.left, py); ctx.lineTo(area.left + area.width, py); ctx.stroke();
+        ctx.fillText('10' + toSuperscript(d), area.left - 6, py);
+      }
+      const xt = makeTicks(0, genMax, 5, 1);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      xt.ticks.forEach((v) => {
+        const px = X(v);
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.beginPath(); ctx.moveTo(px, area.top); ctx.lineTo(px, area.top + area.height); ctx.stroke();
+        ctx.fillText(String(Math.round(v)), px, area.top + area.height + 6);
+      });
+      ctx.fillText('世代', area.left + area.width / 2, area.top + area.height + 18);
+
+      // 解とみなす基準 10^-6
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 1.2;
+      const py6 = Y(Math.log10(SOLVED_ERROR));
+      ctx.beginPath(); ctx.moveTo(area.left, py6); ctx.lineTo(area.left + area.width, py6); ctx.stroke();
+      ctx.restore();
+
+      // 最良誤差（階段状）。長いときは 1 ピクセルごとに間引く
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(area.left, area.top, area.width, area.height);
+      ctx.clip();
+      ctx.strokeStyle = '#667eea';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const last = hist.length - 1;
+      const stride = Math.max(1, Math.floor(last / Math.max(1, area.width)));
+      let prevY = Y(toLog(hist[0]));
+      ctx.moveTo(X(0), prevY);
+      for (let i = stride; i <= last + stride - 1; i += stride) {
+        const idx = Math.min(i, last);
+        const py = Y(toLog(hist[idx]));
+        ctx.lineTo(X(idx), prevY);
+        ctx.lineTo(X(idx), py);
+        prevY = py;
+        if (idx === last) break;
+      }
+      ctx.stroke();
+      // 最新世代の値を点で示す（世代 0 では線が引けないため）
+      ctx.fillStyle = '#667eea';
+      ctx.beginPath();
+      ctx.arc(X(last), Y(toLog(hist[last])), 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawRoundedRect(ctx, x, y, width, height, radius) {
+      const r = Math.min(radius, width / 2, height / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + width - r, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+      ctx.lineTo(x + width, y + height - r);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+      ctx.lineTo(x + r, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function drawArrowHead(ctx, x, y, fromX, fromY, size) {
+      const ang = Math.atan2(y - fromY, x - fromX);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - size * Math.cos(ang - 0.45), y - size * Math.sin(ang - 0.45));
+      ctx.lineTo(x - size * Math.cos(ang + 0.45), y - size * Math.sin(ang + 0.45));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // (x1, y1) から (x2, y2) へ，上（direction = -1）または下（+1）に膨らむ曲線。height は膨らみの目安
+    function drawEdgeCurve(ctx, x1, y1, x2, y2, height, direction, arrowSize) {
+      const cx = (x1 + x2) / 2;
+      const cy = direction < 0 ? Math.min(y1, y2) - 2 * height : Math.max(y1, y2) + 2 * height;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(cx, cy, x2, y2);
+      ctx.stroke();
+      if (arrowSize) drawArrowHead(ctx, x2, y2, cx, cy, arrowSize);
+    }
+
+    const NODE_COLORS = {
+      input: { fill: '#dbeafe', stroke: '#60a5fa', text: '#1d4ed8', sub: '#3b82f6' },
+      active: { fill: '#ede9fe', stroke: '#7c3aed', text: '#5b21b6', sub: '#7c3aed' },
+      inactive: { fill: '#f3f4f6', stroke: '#d1d5db', text: '#9ca3af', sub: '#b6bcc6' },
+      output: { fill: '#dcfce7', stroke: '#22c55e', text: '#15803d', sub: '#16a34a' },
+      reused: { fill: '#fef3c7', stroke: '#f59e0b', text: '#b45309', sub: '#d97706' },
+    };
+
+    function drawNodeBox(ctx, cx, cy, bw, bh, label, sub, colors, changed) {
+      drawRoundedRect(ctx, cx - bw / 2, cy - bh / 2, bw, bh, 6);
+      ctx.fillStyle = colors.fill;
+      ctx.fill();
+      ctx.strokeStyle = colors.stroke;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      if (changed) {
+        drawRoundedRect(ctx, cx - bw / 2 - 3, cy - bh / 2 - 3, bw + 6, bh + 6, 8);
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      const fs = label.length >= 3 ? (bw < 24 ? 9 : 11) : (bw < 24 ? 11 : 13);
+      ctx.fillStyle = colors.text;
+      ctx.font = `700 ${fs}px Segoe UI, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, cx, cy - 5);
+      ctx.fillStyle = colors.sub;
+      ctx.font = '9px Segoe UI, system-ui, sans-serif';
+      ctx.fillText(sub, cx, cy + 9);
+    }
+
+    function drawGraph() {
+      const s = state;
+      const { nRows, nCols, nNodes } = s.shape;
+      const canvas = $('graphCanvas');
+      const wrap = $('graphScroll');
+      const boxH = 30;
+      const rowGap = 40;
+      const topMargin = nRows === 1 ? 160 : 130;
+      const bottomMargin = nRows === 1 ? 100 : 90;
+      canvas.style.height = (topMargin + nRows * boxH + (nRows - 1) * rowGap + bottomMargin) + 'px';
+      canvas.style.width = Math.max(wrap.clientWidth, (nCols + 2) * 26 + 24) + 'px';
+      const { ctx, w, h } = setupCanvas(canvas);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, w, h);
+      if (!s.parent) return;
+
+      const g = s.parent;
+      const active = s.parentActive;
+      const marginX = 12;
+      const slotW = (w - 2 * marginX) / (nCols + 2);
+      const boxW = Math.max(16, Math.min(40, slotW - 4));
+      // 横の枠: 左端 = 入力 x，1〜nc 番目 = ノードの列，右端 = 出力
+      const slotX = (slot) => marginX + slotW * (slot + 0.5);
+      const rowY = (r) => topMargin + boxH / 2 + r * (boxH + rowGap);
+      const midY = (rowY(0) + rowY(nRows - 1)) / 2;
+      const columnOf = (addr) => (addr < N_INPUTS ? 0 : 1 + getNodeColumn(addr - N_INPUTS, nRows));
+      const posOf = (addr) => (addr < N_INPUTS
+        ? { x: slotX(0), y: midY }
+        : { x: slotX(columnOf(addr)), y: rowY((addr - N_INPUTS) % nRows) });
+      const outPos = { x: slotX(nCols + 1), y: midY };
+      const upLimit = topMargin - 12;
+      const downLimit = bottomMargin - 10;
+      const arcHeight = (colSpan, limit) => 8 + (limit - 8) * Math.sqrt(colSpan / (nCols + 1));
+      const inputOffset = (j, arity) => (arity === 2 ? (j === 0 ? -0.22 : 0.22) * boxW : 0);
+      const drawConnection = (src, dst, dstColumn, offset, up, arrowSize) => {
+        const p = posOf(src);
+        const dy = up ? -boxH / 2 : boxH / 2;
+        const height = arcHeight(dstColumn - columnOf(src), up ? upLimit : downLimit);
+        drawEdgeCurve(ctx, p.x, p.y + dy, dst.x + offset, dst.y + dy, height, up ? -1 : 1, arrowSize);
+      };
+
+      // 無効ノードの接続（下に膨らむ・淡色）。ノードの枠より先に描く
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      for (let k = 0; k < nNodes; k++) {
+        if (active[k]) continue;
+        const func = FUNCTIONS[g[3 * k]];
+        const addr = getNodeAddress(k);
+        for (let j = 0; j < func.arity; j++) {
+          drawConnection(g[3 * k + 1 + j], posOf(addr), columnOf(addr), inputOffset(j, func.arity), false, 0);
+        }
+      }
+
+      // ノード
+      const changed = s.changedGenes;
+      drawNodeBox(ctx, slotX(0), midY, boxW, boxH, 'x', '0', NODE_COLORS.input, false);
+      for (let k = 0; k < nNodes; k++) {
+        const addr = getNodeAddress(k);
+        const p = posOf(addr);
+        const nodeChanged = changed.has(3 * k) || changed.has(3 * k + 1) || changed.has(3 * k + 2);
+        drawNodeBox(ctx, p.x, p.y, boxW, boxH, FUNCTIONS[g[3 * k]].label, String(addr),
+          active[k] ? NODE_COLORS.active : NODE_COLORS.inactive, nodeChanged);
+      }
+      drawNodeBox(ctx, outPos.x, outPos.y, boxW, boxH, 'y', '出力', NODE_COLORS.output, changed.has(3 * nNodes));
+
+      // 有効ノードの接続（上に膨らむ・濃色）。複数行のとき他の枠に隠れないよう枠の後に描く
+      ctx.strokeStyle = 'rgba(124, 58, 237, 0.85)';
+      ctx.fillStyle = 'rgba(124, 58, 237, 0.85)';
+      ctx.lineWidth = 1.6;
+      for (let k = 0; k < nNodes; k++) {
+        if (!active[k]) continue;
+        const func = FUNCTIONS[g[3 * k]];
+        const addr = getNodeAddress(k);
+        for (let j = 0; j < func.arity; j++) {
+          drawConnection(g[3 * k + 1 + j], posOf(addr), columnOf(addr), inputOffset(j, func.arity), true, 6);
+        }
+      }
+
+      // 出力遺伝子
+      ctx.strokeStyle = '#16a34a';
+      ctx.fillStyle = '#16a34a';
+      ctx.lineWidth = 2.2;
+      drawConnection(g[3 * nNodes], outPos, nCols + 1, 0, true, 7);
+    }
+
+    function formatCount(n) {
+      return n >= 1e9 ? n.toExponential(2) : Math.round(n).toLocaleString();
+    }
+
+    function drawTree() {
+      const s = state;
+      const nNodes = s.shape.nNodes;
+      const canvas = $('treeCanvas');
+      const wrap = $('treeScroll');
+      const measure = measureTree(s.parent, nNodes, s.parentActive);
+      $('treeInfo').textContent =
+        `グラフの有効ノード ${countActive(s.parentActive)} 個 → 木に展開すると ${formatCount(measure.size)} ノード（深さ ${measure.depth}）`;
+
+      if (measure.size > MAX_TREE_NODES) {
+        canvas.style.height = '110px';
+        canvas.style.width = wrap.clientWidth + 'px';
+        const { ctx, w, h } = setupCanvas(canvas);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '13px Segoe UI, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`木に展開すると ${formatCount(measure.size)} ノードになるため，図は省略します（上限 ${MAX_TREE_NODES} ノード）。`, w / 2, h / 2 - 11);
+        ctx.fillText('同じノードを何度も参照しているため，グラフでは小さくても木は大きくなります。', w / 2, h / 2 + 11);
+        return;
+      }
+
+      const layout = buildTreeLayout(s.parent, nNodes);
+      const boxH = 30;
+      const pad = { left: 20, right: 20, top: 30, bottom: 14 };
+      const levelH = layout.levels > 1 ? Math.max(40, Math.min(60, 600 / (layout.levels - 1))) : 0;
+      canvas.style.height = Math.round(pad.top + boxH + (layout.levels - 1) * levelH + pad.bottom) + 'px';
+      canvas.style.width = Math.max(wrap.clientWidth, layout.leafCount * 34 + pad.left + pad.right) + 'px';
+      const { ctx, w } = setupCanvas(canvas);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, w, canvas.clientHeight);
+
+      const usableW = w - pad.left - pad.right;
+      const boxW = Math.max(18, Math.min(38, usableW / layout.leafCount - 4));
+      const project = (node) => ({
+        x: layout.leafCount === 1 ? w / 2 : pad.left + boxW / 2 + node.x / (layout.leafCount - 1) * (usableW - boxW),
+        y: pad.top + boxH / 2 + node.level * levelH,
+      });
+
+      ctx.strokeStyle = '#c4b5fd';
+      ctx.lineWidth = 1.5;
+      layout.edges.forEach(([parent, child]) => {
+        const p1 = project(parent);
+        const p2 = project(child);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y + boxH / 2);
+        ctx.lineTo(p2.x, p2.y - boxH / 2);
+        ctx.stroke();
+      });
+      layout.nodes.forEach((node) => {
+        const p = project(node);
+        let colors = NODE_COLORS.active;
+        if (node.addr < N_INPUTS) colors = NODE_COLORS.input;
+        else if (layout.uses.get(node.addr) > 1) colors = NODE_COLORS.reused;
+        drawNodeBox(ctx, p.x, p.y, boxW, boxH, node.label, String(node.addr), colors, false);
+      });
+
+      // 根が出力 y
+      const r = project(layout.root);
+      ctx.fillStyle = '#16a34a';
+      ctx.font = '700 11px Segoe UI, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('出力 y', r.x, r.y - boxH / 2 - 4);
+    }
+
+    function formatError(e) {
+      if (!Number.isFinite(e)) return '∞';
+      if (e === 0) return '0';
+      return e.toExponential(3);
+    }
+
+    function updateStats() {
+      const s = state;
+      const nNodes = s.shape.nNodes;
+      const activeCount = countActive(s.parentActive);
+      const inactiveCount = nNodes - activeCount;
+      $('gen').textContent = s.gen;
+      $('bestErr').textContent = formatError(s.parentError);
+      $('activeCount').textContent = `${activeCount} / ${nNodes}`;
+      $('improveCount').textContent = s.improvements;
+      $('neutralCount').textContent = s.neutralMoves;
+      $('silentCount').textContent = s.silentMoves;
+      $('lastImprove').textContent = s.lastImproveGen;
+      $('evalCount').textContent = (1 + LAMBDA * s.gen).toLocaleString();
+      $('graphInfo').textContent =
+        `${s.shape.nRows} 行 × ${s.shape.nCols} 列，levels-back ${s.shape.levelsBack}，有効 ${activeCount} / ${nNodes} ノード（無効 ${inactiveCount} ノード = ${Math.round(100 * inactiveCount / nNodes)}%）`;
+      const c = s.lastChange;
+      let info = '直近の置換で変化した遺伝子';
+      if (c) {
+        const kind = c.improved ? '改善' : (c.touchesUsed ? '中立・有効部分も変化' : '中立・無効部分だけ変化');
+        info += `（第 ${c.gen} 世代，${kind}，${c.count} 個）`;
+      }
+      $('lastChangeInfo').textContent = info;
+    }
+
+    function appendGene(parent, text, changed, unused) {
+      const span = document.createElement('span');
+      span.textContent = text;
+      if (changed) span.classList.add('chg');
+      if (unused) span.classList.add('unused');
+      parent.append(span);
+    }
+
+    function renderGenome() {
+      const s = state;
+      const { nRows, nNodes } = s.shape;
+      const g = s.parent;
+      const box = $('genomeView');
+      const chips = [];
+      for (let k = 0; k < nNodes; k++) {
+        const func = FUNCTIONS[g[3 * k]];
+        const chip = document.createElement('span');
+        chip.className = 'gene-node ' + (s.parentActive[k] ? 'active' : 'inactive');
+        chip.title = `${getNodeColumn(k, nRows) + 1} 列目・${(k % nRows) + 1} 行目，${s.parentActive[k] ? '有効ノード' : '無効ノード'}`;
+        chip.append(`${getNodeAddress(k)}:[`);
+        appendGene(chip, func.label, s.changedGenes.has(3 * k), false);
+        chip.append(' ');
+        appendGene(chip, String(g[3 * k + 1]), s.changedGenes.has(3 * k + 1), false);
+        chip.append(' ');
+        appendGene(chip, String(g[3 * k + 2]), s.changedGenes.has(3 * k + 2), func.arity === 1);
+        chip.append(']');
+        chips.push(chip);
+      }
+      const outChip = document.createElement('span');
+      outChip.className = 'gene-node output';
+      outChip.title = '出力遺伝子';
+      outChip.append('出力:[');
+      appendGene(outChip, String(g[3 * nNodes]), s.changedGenes.has(3 * nNodes), false);
+      outChip.append(']');
+      chips.push(outChip);
+      box.replaceChildren(...chips);
+    }
+
+    function renderExpression() {
+      const s = state;
+      const out = buildExpressions(s.parent, s.shape.nNodes, s.parentActive);
+      $('exprSimplified').textContent = out.simp.text !== null ? `ŷ = ${out.simp.text}` : '（式が長すぎるため省略）';
+      $('exprNote').textContent = out.poly ? '（多項式として整理）' : '';
+      $('exprRaw').textContent = out.raw.text !== null
+        ? `ŷ = ${out.raw.text}`
+        : '（同じノードを何度も使うため式が長くなり省略。下のノードごとの計算を参照）';
+      const items = listNodeFormulas(s.parent, s.shape.nNodes, s.parentActive).map((line) => {
+        const span = document.createElement('span');
+        span.textContent = line;
+        return span;
+      });
+      $('exprNodes').replaceChildren(...items);
+    }
+
+    function drawAll() {
+      drawCurve();
+      drawHistory();
+      drawGraph();
+      drawTree();
+      updateStats();
+      if (state.renderedVersion !== state.version) {
+        renderGenome();
+        renderExpression();
+        state.renderedVersion = state.version;
+      }
+    }
+
+    // =========================================================
+    // 7. イベント
+    // =========================================================
+    function onFunctionSetChange(event) {
+      if (getEnabledFunctionIds().length === 0) {
+        event.target.checked = true;
+        resetAll();
+        setRunState('関数は 1 つ以上選んでください', 'limit');
+        return;
+      }
+      resetAll();
+    }
+
+    window.addEventListener('load', () => {
+      populateTargetSelect('quartic');
+      $('btnStart').addEventListener('click', toggleRun);
+      $('btnStep').addEventListener('click', stepOnce);
+      $('btnReset').addEventListener('click', resetAll);
+      ['target', 'nPoints', 'nRows', 'nCols', 'levelsBack', 'levelsBackFull'].forEach((id) => $(id).addEventListener('change', resetAll));
+      $('mutRate').addEventListener('change', updateMutationNote);
+      $('maxGen').addEventListener('change', () => readMaxGen(true));
+      document.querySelectorAll('#funcSet input[type="checkbox"]').forEach((cb) => cb.addEventListener('change', onFunctionSetChange));
+
+      let resizeQueued = false;
+      window.addEventListener('resize', () => {
+        if (resizeQueued) return;
+        resizeQueued = true;
+        requestAnimationFrame(() => { resizeQueued = false; drawAll(); });
+      });
+
+      resetAll();
+    });
+  </script>
+</body>
+</html>
