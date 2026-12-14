@@ -114,9 +114,9 @@
           <select id="target"></select>
         </div>
         <div class="tool"><label for="nPoints">点数</label><input id="nPoints" type="number" value="20" min="5" max="100" /><span class="note" id="intervalNote">区間 [−1, 1] に等間隔</span></div>
-        <div class="tool"><label for="nRows">行数 n<sub>r</sub></label><input id="nRows" type="number" value="1" min="1" max="8" /></div>
-        <div class="tool"><label for="nCols">列数 n<sub>c</sub></label><input id="nCols" type="number" value="40" min="2" max="100" /><span class="note">ノード <span id="nodeTotal">40</span> 個</span></div>
-        <div class="tool"><label for="levelsBack">levels-back l</label><input id="levelsBack" type="number" value="40" min="1" max="40" disabled /><label><input id="levelsBackFull" type="checkbox" checked /> l = n<sub>c</sub>（左のどの列にもつなげる）</label></div>
+        <div class="tool"><label for="nRows">行数 n<sub>r</sub></label><input id="nRows" type="number" value="4" min="1" max="8" /></div>
+        <div class="tool"><label for="nCols">列数 n<sub>c</sub></label><input id="nCols" type="number" value="10" min="2" max="100" /><span class="note">ノード <span id="nodeTotal">40</span> 個</span></div>
+        <div class="tool"><label for="levelsBack">levels-back l</label><input id="levelsBack" type="number" value="10" min="1" max="10" disabled /><label><input id="levelsBackFull" type="checkbox" checked /> l = n<sub>c</sub>（左のどの列にもつなげる）</label></div>
         <div class="tool"><label for="mutRate">突然変異率 μ (%)</label><input id="mutRate" type="number" value="4" min="1" max="20" step="1" /><span class="note" id="mutNote">-</span></div>
       </div>
       <div class="toolbar">
@@ -249,7 +249,7 @@
       <h2>このデモについて</h2>
       <p>
         Cartesian Genetic Programming（CGP）は，式（プログラム）を格子状に並んだノードのグラフで表す遺伝的プログラミングです。
-        このデモでは n<sub>r</sub> 行 × n<sub>c</sub> 列（既定は 1 行 × 40 列）のノードを使い，目標関数に近い式を (1+4)-ES で探します。
+        このデモでは n<sub>r</sub> 行 × n<sub>c</sub> 列（既定は 4 行 × 10 列）のノードを使い，目標関数に近い式を (1+4)-ES で探します。
       </p>
       <ul>
         <li><b>遺伝子型</b>: N = n<sub>r</sub> × n<sub>c</sub> 個のノードに，列ごとに上から番号をつけます（1 列目が 1〜n<sub>r</sub>）。各ノードは「関数遺伝子 1 個＋接続遺伝子 2 個」の整数で表され，最後に出力遺伝子が 1 個つきます（長さ 3N + 1）。接続遺伝子はアドレス（0 = 入力 x，1〜N = ノード）を指します。</li>
@@ -769,7 +769,7 @@
     // 5. 状態と操作
     // =========================================================
     const state = {
-      shape: makeShape(1, 40, 40),
+      shape: makeShape(4, 10, 10),
       funcIds: [0, 1, 2, 3, 4, 5],
       targetKey: 'quartic',
       data: null,
@@ -862,8 +862,8 @@
     function resetAll() {
       stopRunning();
       const s = state;
-      const nRows = readInt('nRows', 1, 8, 1);
-      const nCols = readInt('nCols', 2, 100, 40);
+      const nRows = readInt('nRows', 1, 8, 4);
+      const nCols = readInt('nCols', 2, 100, 10);
       // levels-back: 「l = nc」にチェックがあれば列数に合わせ，なければ 1〜nc の範囲で入力値を使う
       const lbInput = $('levelsBack');
       const lbFull = $('levelsBackFull').checked;
