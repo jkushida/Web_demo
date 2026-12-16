@@ -96,7 +96,7 @@ contexts = [[0,2], [1,3], [2,4], [3,1], [4,5], [1,6]]</pre></li>
       </section>
     </section>
     <section id="panel-network" role="tabpanel" aria-labelledby="tab-network" hidden>
-      <p>入力はターゲット1語の one-hot。W_in から取り出した1行が中間層 h になり、全語彙のスコアから確率を求める。出力の確率分布は1つで、左の正解・右の正解の両方と比べる。</p>
+      <p>入力はターゲット1語の one-hot。W_in から取り出した1行が中間層 h になり、全語彙のスコアから確率を求める。出力は左・右の2つに分かれる（教科書の図と同じ形）。2つは同じ W_out を使うので、スコアと確率は同じ値になり、違うのは正解（左の語・右の語）だけ。</p>
       <div class="panel-heading"><p class="token-hint">単語をクリックすると、その語がターゲット、両隣がコンテキストになる。図の入力と数値も切り替わる。</p><span class="legend"><b class="target-key"></b>ターゲット（入力） <b class="context-key"></b>コンテキスト（正解） <b class="edge-key"></b>点線：端の語（選べない）</span></div>
       <div id="network-tokens" class="tokens" aria-label="文章内の単語とID（ターゲットの切り替え）"></div><div style="overflow-x:auto;width:100%"><svg id="network-svg" role="img" aria-label="入力1本から重み、中間層、出力、Softmax、左右2つの正解へ進むskip-gramネットワーク" style="display:block;width:100%;min-width:1000px"></svg></div>
       <p><strong>中間層・スコア・予測確率の丸と損失は、マウスを乗せると計算式を表示する（クリックで固定）。</strong>丸の中の数値は現在の学習例の計算値。赤は入力で 1 となる位置（ターゲット）、<span class="hid">橙は中間層</span>、<span class="voc">青は語彙数</span>、緑は正解の語（コンテキスト）。（ ）は重みの行列で、線1本が成分1つに対応する。W_in は行が単語（語彙数）、列が中間層のニューロン。入力・中間層・スコアは、式では行ベクトル（1 × 7 など）で、行列の左から掛ける。図では丸を縦に並べて描いている。<strong>W_in の各行が、その単語の分散表現</strong>（学習を進めた後の値）。W_out はその逆で、行が中間層、列が単語。W_in の赤の行はターゲットの語の行（中間層へ取り出される行）、W_out の緑の列はコンテキストの語の列。正解ラベルは左と右の2列あり、どちらも同じSoftmaxの出力と比較して損失を求める。</p>
