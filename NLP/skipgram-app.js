@@ -185,23 +185,22 @@ function renderModel() {
   $("lookup-equation").innerHTML = `<code>h = t @ W_in = W_in[${target}]</code>`;
   $("input-matrix").innerHTML = matrixHTML(s.wIn,s.vocab,Array.from({length:s.hidden},(_,i)=>`d${i}`),[target],true);
   $("average-vector").innerHTML = s.h.map((value)=>`<span title="${value}">${fmt(value,4)}</span>`).join("");
-  // 出力は2つ（左のコンテキスト用・右のコンテキスト用）。同じ W_out を使うので確率は同じ値で、正解だけが違う
-  const outputRows = (answer) => s.probabilities.map((p,i)=>`<div class="prob-row ${i===answer?"ctx-answer":""}"><span class="prob-word">${escapeHTML(s.vocab[i])}${i===answer?`<small class="side-mark">正解</small>`:""}</span><div class="bar-track" title="score = ${fmt(s.scores[i],5)}"><div class="bar-fill" style="width:${p*100}%"></div><span class="initial-mark" style="left:${s.initialProbabilities[i]*100}%"></span></div><span class="percent">${fmt(p*100,1)}%</span></div>`).join("");
-  $("probabilities-left").innerHTML = outputRows(left);
-  $("probabilities-right").innerHTML = outputRows(right);
-  $("loss-left-label").textContent = `損失 −log p(${s.vocab[left]}) = ${fmt(s.lossLeft,4)}`;
-  $("loss-right-label").textContent = `損失 −log p(${s.vocab[right]}) = ${fmt(s.lossRight,4)}`;
-  $("prediction-result").innerHTML = `正解　左：<strong>${escapeHTML(s.vocab[left])}</strong> ${fmt(s.probabilities[left]*100,1)}%　右：<strong>${escapeHTML(s.vocab[right])}</strong> ${fmt(s.probabilities[right]*100,1)}%<br>確率の合計（各出力） ${fmt(s.probabilities.reduce((a,b)=>a+b,0),4)}`;
+  $("probabilities").innerHTML = s.probabilities.map((p,i)=>{
+    const mark = sideMark(i,left,right);
+    return `<div class="prob-row ${mark?"ctx-answer":""}"><span class="prob-word">${escapeHTML(s.vocab[i])}${mark?`<small class="side-mark">${mark}</small>`:""}</span><div class="bar-track" title="score = ${fmt(s.scores[i],5)}"><div class="bar-fill" style="width:${p*100}%"></div><span class="initial-mark" style="left:${s.initialProbabilities[i]*100}%"></span></div><span class="percent">${fmt(p*100,1)}%</span></div>`;
+  }).join("");
+  const predicted = s.predictions[s.selected].map((id)=>escapeHTML(s.vocab[id])).join("、");
+  $("prediction-result").innerHTML = `確率の高い語 <strong>${predicted}</strong><br>正解　左：${escapeHTML(s.vocab[left])}　右：${escapeHTML(s.vocab[right])} · 確率の合計 ${fmt(s.probabilities.reduce((a,b)=>a+b,0),4)}`;
   $("sample-loss").textContent = fmt(s.sampleLoss,4);
-  $("loss-parts").innerHTML = `L = 左 ${fmt(s.lossLeft,4)} + 右 ${fmt(s.lossRight,4)}`
-    + (left !== right ? `<br>左用と右用の出力は同じ確率になる。左右が別の語なので p(左) + p(右) ≤ 1 となり、この学習例の損失は 2 × log 2 ≈ 1.386 より小さくならない。` : "");
+  $("loss-parts").innerHTML = `左：−log p(${escapeHTML(s.vocab[left])}) = ${fmt(s.lossLeft,4)}　右：−log p(${escapeHTML(s.vocab[right])}) = ${fmt(s.lossRight,4)}`
+    + (left !== right ? `<br>出力の確率分布は1つだけ。左右が別の語なので p(左) + p(右) ≤ 1 となり、この学習例の損失は 2 × log 2 ≈ 1.386 より小さくならない。` : "");
   $("output-matrix").innerHTML = matrixHTML(s.wOut,Array.from({length:s.hidden},(_,i)=>`d${i}`),s.vocab,[],true);
   const occurrences = s.targets.filter((id)=>id===target).length;
   const around = s.neighbors[target];
   const spread = occurrences > 1 && around.length > 2;
   $("ambiguity").hidden = !spread;
   if (spread) {
-    $("ambiguity").textContent = `ターゲット「${s.vocab[target]}」は学習データに${occurrences}回現れ、隣の語は「${around.map(([id])=>s.vocab[id]).join("」「")}」の${around.length}種類。左用と右用の出力は同じ確率になり、入力が同じなら毎回同じ予測になるので、学習が進むと確率はこれらの語に分かれる。`;
+    $("ambiguity").textContent = `ターゲット「${s.vocab[target]}」は学習データに${occurrences}回現れ、隣の語は「${around.map(([id])=>s.vocab[id]).join("」「")}」の${around.length}種類。skip-gramは同じ入力から1つの確率分布しか出せないので、学習が進むと確率はこれらの語に分かれる。`;
   }
 }
 
@@ -223,24 +222,15 @@ function renderInference() {
   const around = s.neighbors[wordId];
   const total = around.reduce((sum, [, count]) => sum + count, 0);
   const countOf = new Map(around);
-  // 学習データで、この語の左隣・右隣に現れた語の回数
-  const sideCounts = [new Map(), new Map()];
-  s.targets.forEach((id, index) => { if (id === wordId) s.contexts[index].forEach((word, side) => sideCounts[side].set(word, (sideCounts[side].get(word) || 0) + 1)); });
   const order = probabilities.map((_, id) => id).sort((a, b) => probabilities[b] - probabilities[a]);
   $("inference-equation").innerHTML = `<span class="role">ターゲット：</span><span class="tgt">${escapeHTML(s.vocab[wordId])}</span>`;
   $("inference-hidden").innerHTML = hidden.map((value) => `<span title="${value}">${fmt(value, 4)}</span>`).join("");
-  const sideRows = (side) => probabilities.map((probability, id) => {
-    const count = sideCounts[side].get(id);
-    return `<div class="prob-row ${count ? "ctx-answer" : ""}"><span class="prob-word">${escapeHTML(s.vocab[id])}${count ? `<small class="side-mark">${side ? "右" : "左"}隣に${count}回</small>` : ""}</span><div class="bar-track" title="score = ${fmt(scores[id], 5)}"><div class="bar-fill" style="width:${probability * 100}%"></div>${countOf.has(id) ? `<span class="initial-mark" style="left:${countOf.get(id) / total * 100}%"></span>` : ""}</div><span class="percent">${fmt(probability * 100, 1)}%</span></div>`;
-  }).join("");
-  $("inference-probabilities-left").innerHTML = sideRows(0);
-  $("inference-probabilities-right").innerHTML = sideRows(1);
+  $("inference-probabilities").innerHTML = probabilities.map((probability, id) => `<div class="prob-row ${countOf.has(id) ? "ctx-answer" : ""}"><span class="prob-word">${escapeHTML(s.vocab[id])}${countOf.has(id) ? `<small class="side-mark">隣に${countOf.get(id)}回</small>` : ""}</span><div class="bar-track" title="score = ${fmt(scores[id], 5)}"><div class="bar-fill" style="width:${probability * 100}%"></div>${countOf.has(id) ? `<span class="initial-mark" style="left:${countOf.get(id) / total * 100}%"></span>` : ""}</div><span class="percent">${fmt(probability * 100, 1)}%</span></div>`).join("");
   $("inference-result").innerHTML = `確率の高い順：${order.slice(0, 3).map((id) => `<strong>${escapeHTML(s.vocab[id])}</strong> <span>${fmt(probabilities[id] * 100, 1)}%</span>`).join("　")}`;
 
   const note = $("window-note");
   if (total) {
-    const list = (counts) => [...counts.entries()].map(([id, count]) => `「${escapeHTML(s.vocab[id])}」${count}回`).join("、");
-    note.innerHTML = `学習データで「${escapeHTML(s.vocab[wordId])}」の左隣に現れた語：${list(sideCounts[0])}。右隣：${list(sideCounts[1])}。左用と右用の出力は同じ確率になるので、学習が進むと、どちらも左右を合わせた回数の割合（${around.map(([id, count]) => `${escapeHTML(s.vocab[id])} ${count}/${total}`).join("、")}）に近づく。縦線がその割合。`;
+    note.innerHTML = `学習データで「${escapeHTML(s.vocab[wordId])}」の隣（左右）に現れた語：${around.map(([id, count]) => `「${escapeHTML(s.vocab[id])}」${count}回`).join("、")}（合計${total}回）。学習が進むと、予測確率はこの回数の割合（${around.map(([id, count]) => `${escapeHTML(s.vocab[id])} ${count}/${total}`).join("、")}）に近づく。縦線がその割合。`;
   } else {
     note.innerHTML = `「${escapeHTML(s.vocab[wordId])}」は文章の端にだけ現れるので、ターゲットとして学習していない。W_in のこの行は初期値のままで、予測確率に意味はない。`;
   }
@@ -351,13 +341,19 @@ function renderNetwork() {
   if (!state) return;
   const s = state, v = s.vocab.length, h = s.hidden;
   const target = s.targets[s.selected], [left, right] = s.contexts[s.selected];
-  // CBOWの図を左右逆にした配置：入力1つ → 中間層 → 出力2つ（上＝左のコンテキスト、下＝右のコンテキスト）
-  const row = 38, block = v * row + 20, height = block * 2 + 194;
-  const mid = height / 2, topTop = 65, botTop = block + 100;
-  const inTop = mid - (v - 1) * row / 2;
-  const hiddenTop = mid - (h - 1) * row / 2;
+  // 上段に W_in・W_out の行列、その下に 入力 → 中間層 → 出力。出力は教科書の図と同じく2つに分けて描く
+  // 上の出力＝左のコンテキスト用、下の出力＝右のコンテキスト用（どちらも同じ W_out を使う）
+  const row = 38, pad = Math.max(Math.min(v,9), Math.min(h,8)) * 16 + 104;
+  const blockH = (v - 1) * row, blockGap = 142;
+  const blocks = [{b:"L", top:pad, ans:left, name:"左"}, {b:"R", top:pad + blockH + blockGap, ans:right, name:"右"}];
+  const outBottom = blocks[1].top + blockH;
+  const colMid = Math.max((pad + outBottom) / 2, pad + (h - 1) * row / 2);
+  const inTop = colMid - (v - 1) * row / 2;
+  const hiddenTop = colMid - (h - 1) * row / 2;
+  const colBottom = Math.max(outBottom, hiddenTop + (h - 1) * row);
+  const height = colBottom + 215;
   const svg = $("network-svg");
-  svg.setAttribute("viewBox", `0 0 1290 ${height}`);
+  svg.setAttribute("viewBox", `0 0 1260 ${height}`);
   let parts = [];
   const text = (x,y,value,size=17,color="#233b38",anchor="middle") => parts.push(`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" fill="${color}">${escapeHTML(value)}</text>`);
   const line = (x1,y1,x2,y2,color="#bacac6",attrs="") => parts.push(`<line class="edge" ${attrs} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}"/>`);
@@ -372,7 +368,7 @@ function renderNetwork() {
   };
   const matrix = (mid_,cx,cy,M,label,note,rowNames,colNames,hidAxis,hotRows,hotCols,maxR,maxC,hotColor) => {
     const rows = pick(M.length,maxR,hotRows), cols = pick(M[0].length,maxC,hotCols);
-    const cw = rowNames ? 50 : (cols.length > 3 ? 37 : 44), rh = 16, lw = rowNames ? 44 : 0, w = cols.length*cw, hh = rows.length*rh, x0 = cx-w/2, y0 = cy-hh/2;
+    const cw = rowNames ? 66 : (cols.length > 3 ? 37 : 44), rh = 16, lw = rowNames ? 44 : 0, w = cols.length*cw, hh = rows.length*rh, x0 = cx-w/2, y0 = cy-hh/2;
     const short = (name) => { const t = String(name); return t.length > 7 ? `${t.slice(0,6)}…` : t; };
     const mono = 'font-family="ui-monospace,SFMono-Regular,Consolas,monospace"';
     parts.push(`<g class="net-matrix"><rect x="${x0-lw-(rowNames?6:16)}" y="${y0-44}" width="${w+lw+(rowNames?20:32)}" height="${hh+66}" rx="6" fill="#fff" fill-opacity=".93"/>`);
@@ -394,11 +390,9 @@ function renderNetwork() {
     }));
     parts.push("</g>");
   };
-  // 線は丸の後ろに描く。入力は1本（W_in は1つ）、出力は2つ（同じ W_out を共有）
-  const outTops = [topTop, botTop], ctx = [left, right];
-  const X = {score:838, soft:932, prob:1026, bar:1050, word:1128, label:1222};
+  // 線は丸の後ろに描く。入力は1本だけ（W_in も1つ）
   for(let i=0;i<v;i++) for(let j=0;j<h;j++) line(210,inTop+i*row,490,hiddenTop+j*row,"#bacac6",`data-i="${i}" data-j="${j}"`);
-  outTops.forEach((top,b)=>{for(let j=0;j<h;j++) for(let i=0;i<v;i++) line(508,hiddenTop+j*row,X.score-18,top+i*row,"#bacac6",`data-o="${b}" data-j="${j}" data-k="${i}"`);});
+  blocks.forEach((B) => { for(let j=0;j<h;j++) for(let i=0;i<v;i++) line(508,hiddenTop+j*row,750,B.top+i*row,"#bacac6",`data-j="${j}" data-k="${i}" data-b="${B.b}"`); });
   for(let i=0;i<v;i++) {text(163,inTop+i*row+5,s.vocab[i],15,i===target?"#bb405f":"#53635e","end");circle(192,inTop+i*row,s.oneHot[i],i===target?"tgt":"");}
   // 入力の列の左に「ターゲット」を付ける
   {
@@ -411,31 +405,34 @@ function renderNetwork() {
   const vocT = (t) => `<tspan fill="#2a6fb0" font-weight="700">${t}</tspan>`;
   const hidT = (t) => `<tspan fill="#b85c00" font-weight="700">${t}</tspan>`;
   const hNames = Array.from({length:h},(_,j)=>`h[${j}]`);
-  matrix("in",336,inTop-52-Math.min(v,9)*8,s.wIn,`W_in（${vocT(v)} × ${hidT(h)}）`,`行：単語　列：${hidT("中間層")}`,null,hNames,"col",[target],[],9,3,"#bb405f");
-  outTops.forEach((top,b) => matrix(`out${b}`,708,top+(v-1)*row/2+(b?70:-50),s.wOut,`W_out（${hidT(h)} × ${vocT(v)}）${b?'<tspan font-size="12" fill="#087d79" font-weight="700">　上と同じ行列</tspan>':""}`,`行：${hidT("中間層")}　列：単語`,hNames,s.vocab,"row",[],[ctx[b]],8,2,"#087d79"));
+  const shownIn = Math.min(v,9), shownOut = Math.min(h,8);
+  matrix("in",336,Math.min(inTop,hiddenTop)-50-shownIn*8,s.wIn,`W_in（${vocT(v)} × ${hidT(h)}）`,`行：単語　列：${hidT("中間層")}`,null,hNames,"col",[target],[],9,3,"#bb405f");
+  matrix("out",700,pad-50-shownOut*8,s.wOut,`W_out（${hidT(h)} × ${vocT(v)}）`,`行：${hidT("中間層")}　列：単語`,hNames,s.vocab,"row",[],[...new Set([left,right])],8,left===right?3:4,"#087d79");
   for(let j=0;j<h;j++)circle(490,hiddenTop+j*row,fmt(s.h[j],2),"",`h-${j}`);
-  outTops.forEach((top,b) => {
-    const side = b ? "右" : "左", answer = ctx[b], partLoss = b ? s.lossRight : s.lossLeft;
+  blocks.forEach((B) => {
+    const mid = B.top + blockH / 2, below = B.top + v * row + 15, ans = B.ans;
     for(let i=0;i<v;i++) {
-      const isC = i===answer, y = top+i*row;
-      circle(X.score,y,fmt(s.scores[i],2),"",`s${b}-${i}`);
-      circle(X.prob,y,fmt(s.probabilities[i],3),isC?"ctx":"",`p${b}-${i}`);
+      const isC = i===ans, y = B.top+i*row;
+      circle(768,y,fmt(s.scores[i],2),"",`s-${i}-${B.b}`);
+      circle(960,y,fmt(s.probabilities[i],3),isC?"ctx":"",`p-${i}-${B.b}`);
       const bw = Math.max(0,Math.min(1,s.probabilities[i]))*70;
-      parts.push(`<rect x="${X.bar}" y="${y-8}" width="70" height="16" rx="2" fill="#eef2f0" stroke="#d3ddd9"/><rect x="${X.bar}" y="${y-8}" width="${bw.toFixed(1)}" height="16" rx="2" fill="${isC?"#087d79":"#b9c6c1"}"/>`);
-      parts.push(`<text x="${X.word}" y="${y+5}" text-anchor="start" font-size="15" ${isC?'fill="#087d79" font-weight="700"':'fill="#53635e"'}>${escapeHTML(s.vocab[i])}</text>`);
-      circle(X.label,y,Number(isC),isC?"ctx":"");
+      parts.push(`<rect x="984" y="${y-8}" width="70" height="16" rx="2" fill="#eef2f0" stroke="#d3ddd9"/><rect x="984" y="${y-8}" width="${bw.toFixed(1)}" height="16" rx="2" fill="${isC?"#087d79":"#b9c6c1"}"/>`);
+      parts.push(`<text x="1062" y="${y+5}" text-anchor="start" font-size="15" ${isC?'fill="#087d79" font-weight="700"':'fill="#53635e"'}>${escapeHTML(s.vocab[i])}</text>`);
+      circle(1178,y,Number(isC),isC?"ctx":"");
     }
-    const yc = top+(v-1)*row/2;
-    text(X.soft,yc-25,"Softmax",20);text(X.soft,yc+13,"→",36);
-    // 各出力の上に、どちらのコンテキストの予測かと、その損失を書く
-    parts.push(`<text x="${X.score-20}" y="${top-30}" text-anchor="start" font-size="16" font-weight="700" fill="#087d79">${side}のコンテキストを予測<tspan font-weight="400" fill="#bb405f">　損失 −log p[${escapeHTML(s.vocab[answer])}] = ${fmt(partLoss,3)}</tspan></text>`);
+    text(1178,B.top-28,`${B.name}の語`,15,"#087d79");
+    text(864,mid-25,"Softmax",20);text(864,mid+13,"→",36);
+    // 線の束の上に W_out の札（上下とも同じ行列）
+    { const wx = 672, wy = (hiddenTop + (h-1)*row/2 + mid) / 2;
+      parts.push(`<rect x="${wx-36}" y="${wy-16}" width="72" height="24" rx="4" fill="#fff" stroke="#087d79" stroke-width="1.2"/>`);text(wx,wy+1,"W_out",15,"#087d79"); }
+    parts.push(`<text x="768" y="${below}" text-anchor="middle" font-size="17" fill="#233b38">スコア（1 × ${vocT(v)}）</text>`);text(995,below,"予測確率（棒の長さ）");text(1178,below,"正解ラベル");
+    parts.push(`<g class="net-node" data-node="loss-${B.b}" tabindex="0" role="button" aria-label="${B.name}の損失の計算式">`);
+    parts.push(`<text x="1040" y="${below+34}" text-anchor="middle" font-size="16" fill="#bb405f">${B.name}の損失 = − log p[${escapeHTML(s.vocab[ans])}] = ${fmt(B.b==="L"?s.lossLeft:s.lossRight,3)}</text></g>`);
   });
-  const capY = botTop+v*row+15;
-  parts.push(`<text x="${X.score}" y="${capY}" text-anchor="middle" font-size="17" fill="#233b38">スコア（1 × ${vocT(v)}）</text>`);text(X.bar+18,capY,"予測確率（棒の長さ）");text(X.label-10,capY,"正解ラベル");
   parts.push(`<text x="96" y="${height-52}" text-anchor="start" font-size="17" fill="#233b38">入力層：ターゲット1語。<tspan font-weight="700" fill="#bb405f">W_in のターゲットの行が、そのまま中間層 h になる</tspan>（平均しない）</text>`);
-  parts.push(`<text x="96" y="${height-24}" text-anchor="start" font-size="17" fill="#233b38">出力層：上が左、下が右のコンテキスト。<tspan font-weight="700" fill="#087d79">上と下の W_out は同じ行列</tspan>なので、スコアと予測確率も同じ値</text>`);
-  text(520,hiddenTop+h*row+15,`中間層 h（1 × ${h}）`,17,"#b85c00");text(520,hiddenTop+h*row+38,"ターゲットの",14,"#b85c00");text(520,hiddenTop+h*row+57,"分散表現そのもの",14,"#b85c00");
-  parts.push(`<g class="net-node" data-node="loss" tabindex="0" role="button" aria-label="損失の計算式">`);text(1040,capY+50,`損失 = 左 ${fmt(s.lossLeft,3)} + 右 ${fmt(s.lossRight,3)} = ${fmt(s.sampleLoss,4)}`,18,"#bb405f");parts.push("</g>");
+  parts.push(`<text x="96" y="${height-24}" text-anchor="start" font-size="17" font-weight="700" fill="#087d79">出力は左用・右用の2つ。同じ W_out を使うので、スコアと予測確率は上下で同じ値。違うのは正解ラベルだけ</text>`);
+  text(540,hiddenTop+h*row+15,`中間層 h（1 × ${h}）`,17,"#b85c00");text(540,hiddenTop+h*row+38,"ターゲットの",14,"#b85c00");text(540,hiddenTop+h*row+57,"分散表現そのもの",14,"#b85c00");
+  parts.push(`<g class="net-node" data-node="loss" tabindex="0" role="button" aria-label="損失の計算式">`);text(1040,blocks[1].top+v*row+15+72,`損失 = 左 ${fmt(s.lossLeft,3)} + 右 ${fmt(s.lossRight,3)} = ${fmt(s.sampleLoss,4)}`,18,"#bb405f");parts.push("</g>");
   svg.innerHTML = parts.join("");
   refreshNetTip();
 }
@@ -464,9 +461,8 @@ function netTipHTML(key) {
       <div class="tip-eq">h = <b class="hid">( ${s.h.map((x) => fmt(x, 2)).join(", ")} )</b></div>
       <div class="tip-note">入力は1語だけなので、CBOWのような平均は取らない</div>`;
   }
-  const outKey = /^([sp])([01])-(\d+)$/.exec(key);
-  if (outKey && outKey[1] === "s") {
-    const k = Number(outKey[3]);
+  if (key.startsWith("s-")) {
+    const k = parseInt(key.slice(2), 10);
     const terms = s.h.map((x, j) => `${tipNum(x, 2)} × ${hl(tipNum(s.wOut[j][k], 2), true)}`).join(" + ");
     const sym = s.h.map((_, j) => `h[${j}] · ${hl(`W_out[${j}, ${tipW(v[k])}]`, true)}`).join(" + ");
     return `<div class="tip-title">スコア s[${tipW(v[k])}]：中間層 h と W_out の ${tipW(v[k])} の列の内積</div>
@@ -474,18 +470,23 @@ function netTipHTML(key) {
       <div class="tip-eq">= ${sym}</div>
       <div class="tip-eq">= ${terms}</div>
       <div class="tip-eq">= <b>${fmt(s.scores[k], 2)}</b></div>
-      <div class="tip-note">中間層の ${H} 個すべてから線がつながる（W_out は ${H} × ${v.length}）</div>
-      <div class="tip-note">上と下の出力は、同じ h と同じ W_out から計算するので、スコアは同じ値</div>`;
+      <div class="tip-note">中間層の ${H} 個すべてから線がつながる（W_out は ${H} × ${v.length}）。左用・右用の出力は同じ W_out を使うので、上下のスコアは同じ値</div>`;
   }
-  if (outKey && outKey[1] === "p") {
-    const k = Number(outKey[3]), m = Math.max(...s.scores);
-    const side = outKey[2] === "1" ? "右" : "左";
-    const mark = k === (outKey[2] === "1" ? right : left) ? side : "";
+  if (key.startsWith("p-")) {
+    const k = parseInt(key.slice(2), 10), m = Math.max(...s.scores), side = key.endsWith("-L") ? "左" : "右";
+    const mark = k === (side === "左" ? left : right) ? side : "";
     return `<div class="tip-title">予測確率 p[${tipW(v[k])}]：スコアを Softmax で確率に直す</div>
       <div class="tip-eq">p[${tipW(v[k])}] = exp(s[${tipW(v[k])}]) / Σ<sub>k'</sub> exp(s[k'])</div>
       <div class="tip-eq">= exp(${fmt(s.scores[k], 2)}) / ( ${s.scores.map((x) => `exp(${fmt(x, 2)})`).join(" + ")} )</div>
       <div class="tip-eq">= <b>${fmt(s.probabilities[k], 4)}</b></div>
       <div class="tip-note">exp で正の値にしてから合計で割るので、${v.length} 語の確率の合計は 1。スコアが大きい語ほど確率が大きい${m > 30 ? "（値が大きいので、計算ではスコアの最大値を引いてから exp を取る）" : ""}</div>${mark ? `<div class="tip-note tip-answer">この語が正解（${mark}のコンテキスト）。学習は、この確率を大きくする</div>` : ""}`;
+  }
+  if (key === "loss-L" || key === "loss-R") {
+    const side = key === "loss-L" ? "左" : "右", a = side === "左" ? left : right;
+    return `<div class="tip-title">${side}の損失：${side}の正解 ${tipW(v[a])} の予測確率から求める交差エントロピー</div>
+      <div class="tip-eq">L<sub>${side}</sub> = − log p[${tipW(v[a])}]</div>
+      <div class="tip-eq">= − log ${fmt(s.probabilities[a], 4)} = <b>${fmt(side === "左" ? s.lossLeft : s.lossRight, 4)}</b></div>
+      <div class="tip-note">log は自然対数。正解の語の確率が 1 に近いほど、損失は 0 に近づく</div>`;
   }
   if (key === "loss") {
     return `<div class="tip-title">損失：左右2つのコンテキストの交差エントロピーの和</div>
@@ -493,7 +494,7 @@ function netTipHTML(key) {
       <div class="tip-eq">= − log p[${tipW(v[left])}] − log p[${tipW(v[right])}]</div>
       <div class="tip-eq">= − log ${fmt(s.probabilities[left], 4)} − log ${fmt(s.probabilities[right], 4)}</div>
       <div class="tip-eq">= ${fmt(s.lossLeft, 4)} + ${fmt(s.lossRight, 4)} = <b>${fmt(s.sampleLoss, 4)}</b></div>
-      <div class="tip-note">log は自然対数。上の出力は左の正解と、下の出力は右の正解と比べる。上と下の予測確率 p は同じ値</div>${left !== right ? `<div class="tip-note">左右が別の語のとき p[左] + p[右] ≤ 1。両方を 1/2 にしたときが最小で、L は 2 × log 2 ≈ 1.386 より小さくならない</div>` : ""}`;
+      <div class="tip-note">log は自然対数。左の正解と右の正解を、同じ予測確率 p と比べる</div>${left !== right ? `<div class="tip-note">左右が別の語のとき p[左] + p[右] ≤ 1。両方を 1/2 にしたときが最小で、L は 2 × log 2 ≈ 1.386 より小さくならない</div>` : ""}`;
   }
   return "";
 }
@@ -511,10 +512,10 @@ function netTipEdges(key) {
     svg.querySelectorAll(".net-node.hid").forEach((e) => e.classList.add("on"));
     svg.querySelectorAll(`.edge[data-i="${target}"]`).forEach((e) => e.classList.add("hot"));
     svg.querySelectorAll(`.mcell[data-m="in"][data-r="${target}"], .mband[data-m="in"][data-r="${target}"]`).forEach((e) => e.classList.add("hot"));
-  } else if (/^s[01]-/.test(key)) {
-    const b = key[1], k = key.slice(3);
-    svg.querySelectorAll(`.edge[data-o="${b}"][data-k="${k}"]`).forEach((e) => e.classList.add("hot"));
-    svg.querySelectorAll(`.mcell[data-m="out${b}"][data-c="${k}"], .mband[data-m="out${b}"][data-c="${k}"]`).forEach((e) => e.classList.add("hot"));
+  } else if (key.startsWith("s-")) {
+    const k = parseInt(key.slice(2), 10), b = key.slice(-1);
+    svg.querySelectorAll(`.edge[data-k="${k}"][data-b="${b}"]`).forEach((e) => e.classList.add("hot"));
+    svg.querySelectorAll(`.mcell[data-m="out"][data-c="${k}"], .mband[data-m="out"][data-c="${k}"]`).forEach((e) => e.classList.add("hot"));
   }
 }
 function placeNetTip() {
@@ -529,9 +530,9 @@ function placeNetTip() {
   }
   const w = netTip.offsetWidth, h = netTip.offsetHeight, gap = 12;
   let x = r.right + gap, y = r.top + r.height / 2 - h / 2;
-  if (/^s[01]-/.test(netTipNode)) {
-    // スコアの式は、そのスコアの列の下に出す（W_out の行列と、中間層からの線を隠さない）
-    const all = $("network-svg").querySelectorAll(`.net-node[data-node^="${netTipNode.slice(0,3)}"]`);
+  if (netTipNode.startsWith("s-")) {
+    // スコアの式は、スコアの列の下に出す（W_out の行列と、中間層からの線を隠さない）
+    const all = $("network-svg").querySelectorAll(`.net-node[data-node^="s-"][data-node$="-${netTipNode.slice(-1)}"]`);
     const last = all[all.length - 1].getBoundingClientRect();
     x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
     y = last.bottom + 40;
