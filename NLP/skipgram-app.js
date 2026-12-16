@@ -343,22 +343,22 @@ function renderNetwork() {
   const target = s.targets[s.selected], [left, right] = s.contexts[s.selected];
   // 上段に W_in・W_out の行列、その下に 入力 → 中間層 → 出力。出力は教科書の図と同じく2つに分けて描く
   // 上の出力＝左のコンテキスト用、下の出力＝右のコンテキスト用（どちらも同じ W_out を使う）
-  const row = 38, pad = Math.max(Math.min(v,9), Math.min(h,8)) * 16 + 104;
-  const blockH = (v - 1) * row, blockGap = 142;
+  const row = 32, pad = Math.min(h,8) * 16 + 110;
+  const blockH = (v - 1) * row, blockGap = 106;
   const blocks = [{b:"L", top:pad, ans:left, name:"左"}, {b:"R", top:pad + blockH + blockGap, ans:right, name:"右"}];
   const outBottom = blocks[1].top + blockH;
   const colMid = Math.max((pad + outBottom) / 2, pad + (h - 1) * row / 2);
   const inTop = colMid - (v - 1) * row / 2;
   const hiddenTop = colMid - (h - 1) * row / 2;
   const colBottom = Math.max(outBottom, hiddenTop + (h - 1) * row);
-  const height = colBottom + 215;
+  const height = colBottom + 100;
   const svg = $("network-svg");
   svg.setAttribute("viewBox", `0 0 1260 ${height}`);
   let parts = [];
   const text = (x,y,value,size=17,color="#233b38",anchor="middle") => parts.push(`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" fill="${color}">${escapeHTML(value)}</text>`);
   const line = (x1,y1,x2,y2,color="#bacac6",attrs="") => parts.push(`<line class="edge" ${attrs} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}"/>`);
   // kind: "tgt"（ターゲット＝入力、赤）・"ctx"（コンテキスト＝正解、緑）・""（その他）
-  const circle = (x,y,value,kind="",node="") => {const hid = node.startsWith("h-");parts.push(`<g ${node?`class="net-node${hid?" hid":""}" data-node="${node}" tabindex="0" role="button" aria-label="${node} の計算式"`:""}><circle cx="${x}" cy="${y}" r="18" fill="${hid?"#fff1d9":kind==="tgt"?"#fbe8ed":kind==="ctx"?"#d3ece5":"#eff5f2"}" stroke="${hid?"#b85c00":kind==="tgt"?"#bb405f":kind==="ctx"?"#087d79":"#9ab2a9"}" ${hid||kind?'stroke-width="2"':""}/>`);text(x,y+5,value,12,hid?"#8a4500":"#233b38");parts.push("</g>");};
+  const circle = (x,y,value,kind="",node="") => {const hid = node.startsWith("h-");parts.push(`<g ${node?`class="net-node${hid?" hid":""}" data-node="${node}" tabindex="0" role="button" aria-label="${node} の計算式"`:""}><circle cx="${x}" cy="${y}" r="15" fill="${hid?"#fff1d9":kind==="tgt"?"#fbe8ed":kind==="ctx"?"#d3ece5":"#eff5f2"}" stroke="${hid?"#b85c00":kind==="tgt"?"#bb405f":kind==="ctx"?"#087d79":"#9ab2a9"}" ${hid||kind?'stroke-width="2"':""}/>`);text(x,y+4,value,11,hid?"#8a4500":"#233b38");parts.push("</g>");};
   // 重み行列を（ ）付きで描く。大きいときは ⋮ ⋯ で省略し、強調する行・列は必ず残す。
   const pick = (n,max,keep) => {
     if (n <= max) return [...Array(n).keys()];
@@ -391,8 +391,8 @@ function renderNetwork() {
     parts.push("</g>");
   };
   // 線は丸の後ろに描く。入力は1本だけ（W_in も1つ）
-  for(let i=0;i<v;i++) for(let j=0;j<h;j++) line(210,inTop+i*row,490,hiddenTop+j*row,"#bacac6",`data-i="${i}" data-j="${j}"`);
-  blocks.forEach((B) => { for(let j=0;j<h;j++) for(let i=0;i<v;i++) line(508,hiddenTop+j*row,750,B.top+i*row,"#bacac6",`data-j="${j}" data-k="${i}" data-b="${B.b}"`); });
+  for(let i=0;i<v;i++) for(let j=0;j<h;j++) line(207,inTop+i*row,490,hiddenTop+j*row,"#bacac6",`data-i="${i}" data-j="${j}"`);
+  blocks.forEach((B) => { for(let j=0;j<h;j++) for(let i=0;i<v;i++) line(505,hiddenTop+j*row,753,B.top+i*row,"#bacac6",`data-j="${j}" data-k="${i}" data-b="${B.b}"`); });
   for(let i=0;i<v;i++) {text(163,inTop+i*row+5,s.vocab[i],15,i===target?"#bb405f":"#53635e","end");circle(192,inTop+i*row,s.oneHot[i],i===target?"tgt":"");}
   // 入力の列の左に「ターゲット」を付ける
   {
@@ -410,29 +410,27 @@ function renderNetwork() {
   matrix("out",700,pad-50-shownOut*8,s.wOut,`W_out（${hidT(h)} × ${vocT(v)}）`,`行：${hidT("中間層")}　列：単語`,hNames,s.vocab,"row",[],[...new Set([left,right])],8,left===right?3:4,"#087d79");
   for(let j=0;j<h;j++)circle(490,hiddenTop+j*row,fmt(s.h[j],2),"",`h-${j}`);
   blocks.forEach((B) => {
-    const mid = B.top + blockH / 2, below = B.top + v * row + 15, ans = B.ans;
+    const mid = B.top + blockH / 2, below = B.top + blockH + 34, ans = B.ans;
     for(let i=0;i<v;i++) {
       const isC = i===ans, y = B.top+i*row;
       circle(768,y,fmt(s.scores[i],2),"",`s-${i}-${B.b}`);
       circle(960,y,fmt(s.probabilities[i],3),isC?"ctx":"",`p-${i}-${B.b}`);
       const bw = Math.max(0,Math.min(1,s.probabilities[i]))*70;
-      parts.push(`<rect x="984" y="${y-8}" width="70" height="16" rx="2" fill="#eef2f0" stroke="#d3ddd9"/><rect x="984" y="${y-8}" width="${bw.toFixed(1)}" height="16" rx="2" fill="${isC?"#087d79":"#b9c6c1"}"/>`);
+      parts.push(`<rect x="984" y="${y-7}" width="70" height="14" rx="2" fill="#eef2f0" stroke="#d3ddd9"/><rect x="984" y="${y-7}" width="${bw.toFixed(1)}" height="14" rx="2" fill="${isC?"#087d79":"#b9c6c1"}"/>`);
       parts.push(`<text x="1062" y="${y+5}" text-anchor="start" font-size="15" ${isC?'fill="#087d79" font-weight="700"':'fill="#53635e"'}>${escapeHTML(s.vocab[i])}</text>`);
       circle(1178,y,Number(isC),isC?"ctx":"");
     }
-    text(1178,B.top-28,`${B.name}の語`,15,"#087d79");
-    text(864,mid-25,"Softmax",20);text(864,mid+13,"→",36);
+    text(1178,B.top-24,`${B.name}の語`,15,"#087d79");
+    text(864,mid-20,"Softmax",19);text(864,mid+14,"→",32);
     // 線の束の上に W_out の札（上下とも同じ行列）
     { const wx = 672, wy = (hiddenTop + (h-1)*row/2 + mid) / 2;
       parts.push(`<rect x="${wx-36}" y="${wy-16}" width="72" height="24" rx="4" fill="#fff" stroke="#087d79" stroke-width="1.2"/>`);text(wx,wy+1,"W_out",15,"#087d79"); }
     parts.push(`<text x="768" y="${below}" text-anchor="middle" font-size="17" fill="#233b38">スコア（1 × ${vocT(v)}）</text>`);text(995,below,"予測確率（棒の長さ）");text(1178,below,"正解ラベル");
     parts.push(`<g class="net-node" data-node="loss-${B.b}" tabindex="0" role="button" aria-label="${B.name}の損失の計算式">`);
-    parts.push(`<text x="1040" y="${below+34}" text-anchor="middle" font-size="16" fill="#bb405f">${B.name}の損失 = − log p[${escapeHTML(s.vocab[ans])}] = ${fmt(B.b==="L"?s.lossLeft:s.lossRight,3)}</text></g>`);
+    parts.push(`<text x="1040" y="${below+26}" text-anchor="middle" font-size="16" fill="#bb405f">${B.name}の損失 = − log p[${escapeHTML(s.vocab[ans])}] = ${fmt(B.b==="L"?s.lossLeft:s.lossRight,3)}</text></g>`);
   });
-  parts.push(`<text x="96" y="${height-52}" text-anchor="start" font-size="17" fill="#233b38">入力層：ターゲット1語。<tspan font-weight="700" fill="#bb405f">W_in のターゲットの行が、そのまま中間層 h になる</tspan>（平均しない）</text>`);
-  parts.push(`<text x="96" y="${height-24}" text-anchor="start" font-size="17" font-weight="700" fill="#087d79">出力は左用・右用の2つ。同じ W_out を使うので、スコアと予測確率は上下で同じ値。違うのは正解ラベルだけ</text>`);
   text(540,hiddenTop+h*row+15,`中間層 h（1 × ${h}）`,17,"#b85c00");text(540,hiddenTop+h*row+38,"ターゲットの",14,"#b85c00");text(540,hiddenTop+h*row+57,"分散表現そのもの",14,"#b85c00");
-  parts.push(`<g class="net-node" data-node="loss" tabindex="0" role="button" aria-label="損失の計算式">`);text(1040,blocks[1].top+v*row+15+72,`損失 = 左 ${fmt(s.lossLeft,3)} + 右 ${fmt(s.lossRight,3)} = ${fmt(s.sampleLoss,4)}`,18,"#bb405f");parts.push("</g>");
+  parts.push(`<g class="net-node" data-node="loss" tabindex="0" role="button" aria-label="損失の計算式">`);text(1040,blocks[1].top+blockH+34+54,`損失 = 左 ${fmt(s.lossLeft,3)} + 右 ${fmt(s.lossRight,3)} = ${fmt(s.sampleLoss,4)}`,18,"#bb405f");parts.push("</g>");
   svg.innerHTML = parts.join("");
   refreshNetTip();
 }
