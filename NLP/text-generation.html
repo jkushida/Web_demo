@@ -1,0 +1,20 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RNN言語モデルの文章生成</title><link rel="icon" href="data:,"><link rel="stylesheet" href="rnn-bptt.css"><link rel="stylesheet" href="sequence-lab.css"><script defer src="rnnlm-core.js"></script><script defer src="sequence-math.js"></script><script defer src="text-generation.js"></script></head><body>
+<header class="site-header"><div><small>自然言語処理2026 · 予測から生成へ</small><h1>RNN言語モデルの文章生成</h1></div><nav aria-label="教材リンク"><a href="gradient-memory.html">← 勾配とLSTM</a><a href="attention.html">Attention →</a><a href="index.html">NLP TOP</a></nav></header>
+<div class="workspace"><aside class="lab-controls"><h2>小さな語列を学習する</h2><label for="example">学習する例文</label><select id="example"><option value="music">音楽と映画</option><option value="greeting">挨拶</option><option value="jp">日本語 · 好きなもの</option></select><p id="corpus" class="corpus"></p>
+<button id="train" class="primary" type="button">100回学習</button><button id="reset-model" type="button">学習前に戻す</button><div class="metrics"><span>更新 <strong id="epoch"></strong>回</span><span>訓練損失 <strong id="loss"></strong></span></div>
+<label for="start">最初の1語</label><select id="start"></select><label for="mode">語の選び方</label><select id="mode"><option value="sample">確率に従って選ぶ</option><option value="greedy">最大確率を選ぶ</option></select>
+<div class="control-pair"><div><label for="temperature">温度 τ <output id="temperature-value"></output></label><input id="temperature" type="range" min="0.2" max="2" step="0.1" value="1"></div><div><label for="seed">乱数シード</label><input id="seed" type="number" min="0" max="99999" step="1" value="42"></div></div>
+<p class="note">隠れ状態8次元のRNNを実際に学習する。上限5000回。文は連結して学習し、句点でも状態をリセットしない。</p></aside>
+<main><section class="lab-head"><h2>選んだ語を、次の入力へ戻す</h2><p>学習時は正解語を入力する。生成時はモデルが選んだ語を入力する。生成中は重みを更新しない。</p></section>
+<div id="sentence" class="sentence" aria-label="生成した語列"></div>
+<div class="inline-actions"><button id="next-word" class="primary" type="button">次の1語を生成</button><button id="ten-words" type="button">10語生成</button><button id="restart" type="button">生成を最初から</button></div>
+<p id="status" role="status" class="hint"></p><p id="error" role="alert" hidden></p>
+<div class="analysis"><section><h3>次に選ぶ語の確率</h3><div id="probabilities"></div><p id="distribution-note" class="hint"></p></section><section><h3>直前の選択</h3><div id="selection" class="formula"></div><h3 style="margin-top:16px">状態を引き継ぐ</h3><p class="hint">これまでの全語列を h₀ = 0から順に読み直した現在の h（8成分）。逐次的に状態を保持して計算する場合と同じ値になる。</p><p id="hidden" class="math"></p><details><summary>語ごとの選択履歴</summary><div class="table-scroll"><table><thead><tr><th>順</th><th>選んだ語</th><th>選択時の確率</th><th>τ</th></tr></thead><tbody id="history"></tbody></table></div></details></section></div>
+<section id="guide" class="guide"><h2>確率分布から文章ができるまで</h2><div class="guide-grid">
+<article><h3>1. スコアを確率にする</h3><p>RNNが各候補語のスコア zₖ を出し、pₖ = exp(zₖ/τ) / Σⱼexp(zⱼ/τ) で確率へ変換する。全候補の合計は1。右側の確率は「今の語列の後に続く語」の条件付き確率。</p></article>
+<article><h3>2. 最大確率とサンプリング</h3><p>最大確率方式は最も確率の高い語を選ぶ。同率なら語彙ID順。サンプリングは確率の累積区間に乱数を当て、該当する語を選ぶ。確率が低い語も選ばれることがある。同じ重み・設定・シードなら同じ選択を再現できる。</p></article>
+<article><h3>3. 温度とは</h3><p>τ &lt; 1で高い確率へ集中し、τ &gt; 1で平らになる。τ = 1は通常のsoftmax。正の温度を変えてもスコアの順位は変わらないので、最大確率方式の選択語は変わらない。温度は重みの学習ではなく、生成時の分布の調整。</p></article>
+<article><h3>4. 自分で選んだ語を入力する</h3><p>選択した語を末尾に追加して、次の分布を求める。学習では正解語の列を入力するが、生成では自分の選択により次の文脈が変わる。一度の予測を繰り返すことで語列が伸びる。</p></article>
+<article><h3>5. 句点と生成の終了</h3><p>この教材の句点は普通の語彙であり、専用の終了記号ではない。句点が出ても続ける。生成は最大30語まで。実用のモデルでは終了トークンや最大長などの停止条件を別途決める。</p></article>
+<article><h3>6. 短文を覚える実験</h3><p>初期状態は未学習なので、自然な文が出なくても不具合ではない。100回学習するたびに訓練損失と分布を比較できる。少数の例文への適合を見ているだけで、日本語・英語を広く理解するモデルではない。学習や入力条件を変えると生成履歴を初期化する。</p></article>
+</div><p>生成した単語は正解として再学習しない。入力と状態の流れは<a href="cbow-to-rnn.html">RNN言語モデル</a>、重みの更新は<a href="rnn-bptt.html">BPTT</a>で確認できる。</p></section></main></div></body></html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>単純RNNからLSTMへ | 自然言語処理2026</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="lstm-memory.css">
+  <script defer src="vendor/lucide.min.js"></script>
+  <script defer src="lstm-memory-core.js"></script>
+  <script defer src="lstm-memory.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div><small>自然言語処理2026 · 第15回 LSTM</small><h1>単純RNNからLSTMへ</h1></div>
+    <nav aria-label="教材リンク"><a href="rnn-bptt.html"><i data-lucide="arrow-left" aria-hidden="true"></i>BPTTの学習</a><a href="gradient-memory.html">勾配消失<i data-lucide="arrow-right" aria-hidden="true"></i></a><a href="index.html"><i data-lucide="home" aria-hidden="true"></i>NLP TOP</a></nav>
+  </header>
+  <div class="workspace">
+    <aside class="controls">
+      <h2>入力とゲート</h2>
+      <label for="example">語列の長さ</label>
+      <select id="example"><option value="long">長い語列 · 7語</option><option value="short">短い語列 · 2語</option></select>
+      <p class="side-note">先頭の red だけが「赤」の手掛かりを持つ。後続語のこの手掛かりは0として、保持の仕組みを比べる。</p>
+      <div class="control-rule"></div>
+      <div class="gate-control"><label for="forget">忘却ゲート f <output id="forget-value" for="forget">0.95</output></label><input id="forget" type="range" min="0" max="1" step="0.05" value="0.95"><p>前の記憶を残す割合</p></div>
+      <div class="gate-control"><label for="input">入力ゲート i <output id="input-value" for="input">1.00</output></label><input id="input" type="range" min="0" max="1" step="0.05" value="1"><p>新しい候補を書き込む割合</p></div>
+      <div class="gate-control"><label for="output">出力ゲート o <output id="output-value" for="output">1.00</output></label><input id="output" type="range" min="0" max="1" step="0.05" value="1"><p>記憶から h に出す割合</p></div>
+      <button id="reset" class="reset" type="button"><i data-lucide="rotate-ccw" aria-hidden="true"></i>ゲートを初期値へ</button>
+      <p class="scope-note">ここではゲートを全時刻で固定した1次元の手計算例。実際のLSTMではゲートと候補を入力・前の状態から毎時刻計算し、重みを学習する。</p>
+    </aside>
+    <main>
+      <div class="stage-head"><h2>最初の手掛かりは、何語先まで残るか</h2><p>1次元の手計算例：red を1、ほかの語を0と置く。実際の単語ベクトルではない。初期状態は h = c = 0。</p></div>
+      <section class="timeline-section" aria-label="時刻を選択">
+        <div class="section-heading"><h3>左から語を読む</h3><div class="step-controls"><button id="previous" type="button" aria-label="前の語" title="前の語"><i data-lucide="chevron-left" aria-hidden="true"></i></button><span id="step-count"></span><button id="next" type="button" aria-label="次の語" title="次の語"><i data-lucide="chevron-right" aria-hidden="true"></i></button></div></div>
+        <div id="timeline" class="timeline"></div>
+      </section>
+      <div class="analysis-grid">
+        <section class="trace-section"><div class="section-heading"><h3>状態の推移</h3><span>同じ red の手掛かりから開始</span></div><div class="legend"><span><i class="swatch rnn"></i>単純RNN h</span><span><i class="swatch cell"></i>LSTM c</span><span><i class="swatch lstm"></i>LSTM h</span></div><svg id="trace" viewBox="0 0 620 275" role="img" aria-label="時刻ごとの単純RNNとLSTMの状態の推移"></svg><p class="chart-note">線は学習結果ではなく、左の条件を式に代入した値。</p></section>
+        <section class="calculation"><div class="section-heading"><h3 id="detail-heading">選んだ語の更新</h3><span id="detail-step"></span></div><div class="input-feature">この時刻の色の手掛かり x = <strong id="feature-value"></strong><span id="feature-note"></span><small>新しい候補 g = tanh(x) = <b id="candidate-value"></b></small></div><div class="calculation-block rnn-block"><h4>単純RNN · h を更新</h4><p class="equation">hₜ = tanh(gₜ + 0.65 × hₜ₋₁)</p><p id="rnn-calculation" class="substitution"></p><strong id="rnn-result" class="result"></strong></div><div class="calculation-block lstm-block"><h4>LSTM · c を残し、h に出す</h4><p class="equation">cₜ = f × cₜ₋₁ + i × gₜ</p><p id="cell-calculation" class="substitution"></p><p class="equation">hₜ = o × tanh(cₜ)</p><p id="lstm-calculation" class="substitution"></p><div class="results"><strong id="cell-result" class="result"></strong><strong id="lstm-result" class="result"></strong></div></div></section>
+      </div>
+      <section class="table-section"><div class="section-heading"><h3>全時刻の値</h3><span>行を選ぶと計算へ移動</span></div><div class="table-scroll"><table><thead><tr><th>時刻・語</th><th>手掛かり x</th><th>単純RNN h</th><th>LSTM c</th><th>LSTM h</th></tr></thead><tbody id="state-rows"></tbody></table></div></section>
+      <section class="explanation" aria-labelledby="explanation-title">
+        <h2 id="explanation-title">記憶を残す計算を、順に読む</h2>
+        <div class="explanation-grid">
+          <article><h3>1. 時刻 t は「何語目か」</h3><p>t = 1 は red を読んだ時刻、t = 2 は次の語を読んだ時刻。添字 t−1 は「1語前」を表す。xₜ は今の入力で、この例では red の手掛かりを1、それ以外を0と置いている。単語IDではなく、意味の一側面を仮に数値化したもの。</p></article>
+          <article><h3>2. c と h は役割が違う</h3><p>c は次の時刻へ持ち越す内部の記憶（セル状態）。h は、その記憶から今回取り出した出力（隠れ状態）。実際のLSTMでは h も次の時刻のゲート計算に使われ、言語モデルではさらに次語の予測に使われる。どちらも確率ではない。</p></article>
+          <article><h3>3. 前の記憶を残す：f × cₜ₋₁</h3><p>忘却ゲート f は「忘れる割合」ではなく「残す割合」。f = 0.95 なら前の記憶の95%を残す。f = 1 なら全部残し、f = 0 なら前の記憶を消す。ただし、その時刻の新しい書き込みまで消すわけではない。</p></article>
+          <article><h3>4. 新しく書き込む：i × gₜ</h3><p>g は記憶に加える候補、i はその候補を取り込む割合。g はゲートではない。この例では g = tanh(x) なので、最初は約0.762、以後は0。cₜ = f × cₜ₋₁ + i × gₜ は「残した記憶＋新しい書き込み」という足し算。</p></article>
+          <article><h3>5. 今回の出力を作る：o × tanh(cₜ)</h3><p>tanh は値を−1から1の範囲に収める関数。o は、その値をどれだけ出力するかを決める。o = 0 なら h = 0 でも c は残る。「出力しない」と「記憶を消す」は別の操作。この例の0〜1というゲート値は、単語の出現確率ではない。</p></article>
+          <article><h3>6. グラフで比べているもの</h3><p>初期値では c₁ ≈ 0.762。2語目以降は新しい書き込みが0なので cₜ = 0.95 × cₜ₋₁ となり、7語目でも約0.560が残る。単純RNN側は、同じ候補 g を入力にして hₜ = tanh(gₜ + 0.65 × hₜ₋₁) を繰り返す。この固定条件では h がより速く小さくなる。</p></article>
+        </div>
+        <h3>実際のLSTMとの違い</h3>
+        <p>実際には x・h・c は多次元ベクトル。f・i・o は、今の入力 xₜ と前の出力 hₜ₋₁ から学習済みの重みとシグモイド関数で毎時刻求める。候補 g も入力と前の出力から計算する。式の掛け算は要素ごとの掛け算。この教材では仕組みに絞り、ゲートを手で決めた一定値にし、候補を tanh(x) に簡略化している。</p>
+        <p>このページは学習・次語予測・勾配の計算を行わない。グラフは固定条件を代入した状態値であり、学習後の性能比較ではない。単純RNNが必ず忘れる、LSTMなら必ず長く覚える、という意味でもない。</p>
+      </section>
+    </main>
+  </div>
+  <footer>自然言語処理2026 · 第15回 LSTMの状態更新</footer>
+</body>
+</html>

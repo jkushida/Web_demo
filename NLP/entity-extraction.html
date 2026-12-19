@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>固有表現抽出を比べる | 自然言語処理2026</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="entity-extraction.css">
+  <script defer src="vendor/lucide.min.js"></script>
+  <script defer src="entity-extraction.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div><small>自然言語処理2026 · 第6回 ルール・人手・モデル</small><h1>固有表現抽出を比べる</h1></div>
+    <nav aria-label="教材リンク"><a href="semantic-annotation.html"><i data-lucide="arrow-left" aria-hidden="true"></i>意味ラベル</a><a href="index.html"><i data-lucide="home" aria-hidden="true"></i>NLP TOP</a></nav>
+  </header>
+  <div class="workspace">
+    <aside class="controls">
+      <h2>比較する文</h2>
+      <label for="example">例文</label>
+      <select id="example">
+        <option value="campus">大学・場所・日付</option>
+        <option value="tomorrow">「明日」と場所</option>
+        <option value="contact">メール・電話番号</option>
+        <option value="release">発表文</option>
+      </select>
+      <p class="side-note">ルールは文字の形で探す。人手は意味を判断する。モデルは学習した傾向から推定する。</p>
+      <div class="rule"></div>
+      <h2>ルールの種類</h2>
+      <div id="rule-controls" class="rule-controls" aria-label="有効にする抽出ルール"></div>
+      <p class="small-note">上から優先。先に採用した範囲と重なる候補は除外。</p>
+      <button id="reset-rules" type="button" class="reset"><i data-lucide="rotate-ccw" aria-hidden="true"></i>全ルールを有効に戻す</button>
+      <p class="data-note">GiNZA欄は第6回講義ノートに保存された出力例。ブラウザでの推論ではない。</p>
+    </aside>
+    <main>
+      <div class="stage-head"><h2>同じ文章でも、見つけ方で結果が変わる</h2><p>行を選ぶと、抽出範囲とBIO表示を詳しく確認できる。</p></div>
+      <section class="comparison" aria-label="3方式の比較">
+        <div class="section-heading"><h3>抽出結果</h3><span id="source-length"></span></div>
+        <div id="method-rows" class="method-rows"></div>
+        <p id="case-note" class="case-note"></p>
+      </section>
+      <div class="details">
+        <section class="span-details">
+          <div class="section-heading"><h3 id="detail-title">抽出した範囲</h3><span id="detail-count"></span></div>
+          <div class="table-scroll"><table><thead><tr><th>表現</th><th>ラベル</th><th>文字範囲 [開始, 終了)</th></tr></thead><tbody id="span-rows"></tbody></table></div>
+          <p id="detail-reason" class="detail-reason"></p>
+        </section>
+        <section class="bio-details">
+          <div class="section-heading"><h3>BIO表示</h3><span>表示用の区切りは抽出境界で分割</span></div>
+          <div id="bio" class="bio"></div>
+        </section>
+      </div>
+      <section class="explanation" aria-label="比較の要点">
+        <h2>範囲を決める方法と、範囲を表す方法は別</h2>
+        <div class="explanation-grid">
+          <article><h3>見つけ方</h3><p>ルールは登録した形に合う文字列を探す。人手は文脈を見て範囲と種類を決める。学習済みモデルは推定するため、見落としや誤分類が起こる。</p></article>
+          <article><h3>BIOの役割</h3><p>範囲が決まった後、語ごとに先頭をB、続きをI、範囲外をOで記録する。BIO自体が抽出条件ではない。</p></article>
+          <article><h3>ラベルの違い</h3><p>人手のORG・LOC・DATEと、GiNZAのPerson・Province・Dateなどはラベル体系が異なる。同じ文字範囲でも名前だけで正誤を判定しない。</p></article>
+        </div>
+      </section>
+    </main>
+  </div>
+  <footer>自然言語処理2026 · 第6回 固有表現抽出</footer>
+</body>
+</html>

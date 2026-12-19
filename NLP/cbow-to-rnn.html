@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CBOWからRNN言語モデルへ | 自然言語処理2026</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="cbow-to-rnn.css">
+  <script defer src="vendor/lucide.min.js"></script>
+  <script defer src="rnnlm-core.js"></script>
+  <script defer src="cbow-to-rnn.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div><small>自然言語処理2026 · 第13・14回 言語モデル</small><h1>CBOWからRNN言語モデルへ</h1></div>
+    <nav aria-label="教材リンク"><a href="cbow.html"><i data-lucide="arrow-left" aria-hidden="true"></i>CBOW</a><a href="rnn-bptt.html">BPTT<i data-lucide="arrow-right" aria-hidden="true"></i></a><a href="index.html"><i data-lucide="home" aria-hidden="true"></i>NLP TOP</a></nav>
+  </header>
+  <div class="workspace">
+    <aside class="controls">
+      <h2>文章と学習</h2>
+      <label for="example">例文</label>
+      <select id="example">
+        <option value="textbook">教科書の英文</option>
+        <option value="music">音楽・映画の英文</option>
+      </select>
+      <p class="side-note">短文だけで学習する実験。語彙や順番を変えると、RNNLMの重みは初期化される。</p>
+      <div class="control-rule"></div>
+      <label for="learning-rate">学習率 <output id="rate-value" for="learning-rate">0.50</output></label>
+      <input id="learning-rate" type="range" min="0.05" max="1" step="0.05" value="0.5">
+      <div class="train-buttons"><button id="train-one" type="button"><i data-lucide="step-forward" aria-hidden="true"></i>1回</button><button id="train-hundred" type="button" class="primary"><i data-lucide="play" aria-hidden="true"></i>100回</button></div>
+      <button id="reset" type="button" class="reset"><i data-lucide="rotate-ccw" aria-hidden="true"></i>重みを初期化</button>
+      <div class="stats"><div><span>重み更新</span><strong id="epoch">0回</strong></div><div><span>全時刻の平均損失</span><strong id="mean-loss">—</strong></div></div>
+      <p class="data-note">このRNNLMは教材用の小さなモデル。表示する確率は現在の重みから計算する。訓練文での損失低下は、未知の文への性能を保証しない。</p>
+    </aside>
+    <main>
+      <div class="stage-head"><h2>何を入力し、何を正解にするか</h2><p>CBOWは左右の語から中央語を予測する。RNNLMは左から読んだ語列を隠れ状態に反映し、次語を予測する。両者は別のモデルであり、CBOWの重みをRNNLMに引き継ぐわけではない。</p></div>
+      <section class="timeline-section" aria-label="語を選択">
+        <div class="section-heading"><h3>同じ文章で比較</h3><span>語を選ぶと、2つの学習例が変わる</span></div>
+        <div id="timeline" class="timeline"></div>
+      </section>
+      <div class="comparison">
+        <section class="task cbow-task"><span class="eyebrow">CBOW · 中央語を当てる</span><h3 id="cbow-pair"></h3><p id="cbow-note"></p></section>
+        <section class="task rnn-task"><span class="eyebrow">RNN言語モデル · 次語を当てる</span><h3 id="rnn-pair"></h3><p id="rnn-note"></p></section>
+      </div>
+      <section class="prediction">
+        <div class="section-heading"><h3>選んだ時刻のRNNLM</h3><span id="step-label"></span></div>
+        <div class="formula">埋め込み <b>e(xₜ)</b> ＋ 前の状態 <b>hₜ₋₁</b> → <b>hₜ</b> → スコア → softmax → <b>P(次語)</b></div>
+        <div class="prediction-grid">
+          <section class="state-panel"><h4>隠れ状態</h4><div class="state-head"><span>前の状態 hₜ₋₁</span><span>現在の状態 hₜ</span></div><div id="hidden-values" class="hidden-values"></div><p id="repeated-word" class="repeated-word"></p></section>
+          <section class="prob-panel"><h4>次語の予測確率</h4><div id="probabilities" class="probabilities"></div><div id="step-loss" class="step-loss"></div></section>
+        </div>
+      </section>
+      <section class="training-section">
+        <div class="section-heading"><h3>学習の推移</h3><span>全時刻の平均損失</span></div>
+        <svg id="loss-chart" role="img" aria-label="更新回数に対する平均損失のグラフ" viewBox="0 0 600 105" preserveAspectRatio="none"></svg>
+      </section>
+      <section class="examples-section">
+        <div class="section-heading"><h3>1語ずらした学習例</h3><span>行を選ぶと上の計算へ移動</span></div>
+        <div class="table-scroll"><table><thead><tr><th>時刻</th><th>入力語 xₜ</th><th>正解 ts[t]</th><th>予測1位</th><th>正解の確率</th></tr></thead><tbody id="step-rows"></tbody></table></div>
+      </section>
+      <section class="explanation"><h2>CBOWとの違い</h2><div class="explanation-grid"><article><h3>予測する語</h3><p>CBOWは周辺語から中心語を当てる。RNNLMはその時刻までの語を使い、次語の分布を出す。</p></article><article><h3>文脈の持ち方</h3><p>このCBOWは左右1語のベクトルを平均する。RNNLMは hₜ = tanh(e(xₜ)Wₓ + hₜ₋₁Wₕ + b) を順に更新する。</p></article><article><h3>学習で変わるもの</h3><p>正解の次語に対する −log P(正解) を全時刻で平均し、誤差逆伝播で重みを更新する。短文を覚えることと、一般化は別。</p></article></div><p class="related"><a href="../ML/rnn-state-update.html">RNNの状態更新を詳しく見る <i data-lucide="arrow-up-right" aria-hidden="true"></i></a> · <a href="rnn-bptt.html">次: RNNの学習とBPTT <i data-lucide="arrow-right" aria-hidden="true"></i></a></p></section>
+    </main>
+  </div>
+  <footer>自然言語処理2026 · 第13・14回 RNN言語モデル</footer>
+</body>
+</html>

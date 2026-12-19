@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>RNNの状態更新</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #24313f;
+      --muted: #5d6d7c;
+      --line: #d7e0e7;
+      --teal: #14756b;
+      --teal-light: #eaf5f2;
+      --orange: #b76536;
+      --orange-light: #fff2eb;
+      --blue: #326ca5;
+      --blue-light: #edf4fb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: #f2f5f7;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      line-height: 1.5;
+    }
+    button, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, select:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+    button:disabled { cursor: default; opacity: .42; }
+    .page { width: min(1240px, calc(100% - 32px)); margin: 0 auto; padding: 16px 0 36px; }
+    .topbar { margin-bottom: 12px; font-size: 13px; }
+    .topbar a { color: #334456; font-weight: 600; text-decoration: none; }
+    .topbar a:hover { text-decoration: underline; }
+    h1 { margin: 0; font-size: 28px; line-height: 1.3; }
+    h2 { margin: 0; font-size: 17px; }
+    h3 { margin: 0; font-size: 14px; }
+    .intro { margin: 5px 0 16px; color: var(--muted); font-size: 14px; }
+    .formula-band {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+      padding: 11px 15px;
+      border-left: 4px solid var(--teal);
+      background: #e8f2f0;
+      font-size: 13px;
+    }
+    .formula-band code { color: #155f58; font-size: 15px; font-weight: 700; }
+    .formula-band span { color: #435866; }
+    .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 17px 0 12px; }
+    .toolbar button, .component-tabs button {
+      min-height: 34px;
+      padding: 5px 11px;
+      border: 1px solid #c8d5df;
+      border-radius: 5px;
+      color: var(--ink);
+      background: #fff;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .toolbar button:hover:not(:disabled), .component-tabs button:hover { border-color: var(--teal); }
+    .toolbar .primary { border-color: var(--teal); color: #fff; background: var(--teal); }
+    .toolbar .primary:hover:not(:disabled) { background: #105d56; }
+    .toolbar .restore { margin-left: auto; }
+    .progress { margin-right: 5px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .section-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 5px 14px; margin-bottom: 9px; }
+    .section-heading p { margin: 0; color: var(--muted); font-size: 12px; }
+    .network { margin-bottom: 20px; }
+    .network-frame { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+    .network-svg { display: block; width: min(100%, 900px); min-width: 760px; height: auto; margin: 0 auto; }
+    .network-svg .group-label { fill: var(--ink); font-size: 16px; font-weight: 700; }
+    .network-svg .group-detail { fill: var(--muted); font-size: 12px; }
+    .network-svg .edge-input { stroke: var(--teal); }
+    .network-svg .edge-memory { stroke: var(--orange); }
+    .network-svg .edge { stroke-width: 1; opacity: .12; }
+    .network-svg .node circle { fill: #fff; stroke-width: 2; }
+    .network-svg .input-node circle { stroke: var(--teal); }
+    .network-svg .memory-node circle { stroke: var(--orange); }
+    .network-svg .output-node circle { stroke: var(--blue); }
+    .network-svg .node.is-active circle { fill: var(--teal-light); stroke-width: 3; }
+    .network-svg .memory-node.is-active circle { fill: var(--orange-light); }
+    .network-svg .output-node.is-active circle { fill: var(--blue-light); }
+    .network-svg .node text { fill: var(--ink); font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+    .network-svg .weight-label { fill: var(--muted); font-size: 13px; font-weight: 700; }
+    .network-svg .input-weight { fill: var(--teal); }
+    .network-svg .memory-weight { fill: var(--orange); }
+    .network-note { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+    .unroll { display: flex; align-items: stretch; gap: 8px; }
+    .initial-state {
+      display: flex;
+      flex: 0 0 114px;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+    .initial-state strong { color: var(--blue); font-size: 17px; }
+    .initial-state code { font-size: 12px; white-space: nowrap; }
+    .flow-arrow { display: flex; flex: 0 0 17px; align-items: center; justify-content: center; color: var(--orange); font-size: 20px; font-weight: 700; }
+    .stage-card { flex: 1 1 0; min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: 6px; background: #fff; transition: border-color .2s, background-color .2s; }
+    .stage-card.is-current { border-color: var(--teal); background: #f6fbfa; }
+    .stage-card.is-complete:not(.is-current) { border-color: #b9d2ce; }
+    .stage-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .stage-top button { padding: 2px 0; border: 0; color: var(--blue); background: none; font-size: 16px; font-weight: 700; }
+    .stage-top button:hover { text-decoration: underline; }
+    .stage-status { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .stage-card.is-current .stage-status { color: var(--teal); font-weight: 700; }
+    .input-select { display: block; width: 100%; min-height: 32px; margin: 7px 0; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font-size: 12px; }
+    .onehot { display: flex; gap: 3px; margin-bottom: 9px; }
+    .onehot span { display: grid; flex: 1; height: 24px; place-items: center; border: 1px solid #d5e5e1; border-radius: 3px; color: #657985; background: #f4f8f7; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .onehot .is-one { border-color: var(--teal); color: #fff; background: var(--teal); font-weight: 700; }
+    .cell-formula { margin: 0 0 9px; padding: 6px 0; border-top: 1px solid #e7edf1; border-bottom: 1px solid #e7edf1; color: #43596a; font-size: 11px; text-align: center; }
+    .cell-formula .input-path { color: var(--teal); font-weight: 700; }
+    .cell-formula .memory-path { color: var(--orange); font-weight: 700; }
+    .state-caption { margin-bottom: 5px; color: var(--muted); font-size: 11px; }
+    .state-caption strong { color: var(--blue); font-size: 13px; }
+    .state-values { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+    .state-values span { min-width: 0; padding: 4px 1px; border-radius: 3px; color: #536477; background: #edf1f4; font-size: 11px; font-variant-numeric: tabular-nums; text-align: center; }
+    .stage-card.is-complete .state-values span { color: #215a89; background: var(--blue-light); }
+    .detail, .parameters, .output-section { margin-top: 21px; padding-top: 17px; border-top: 1px solid var(--line); }
+    .detail-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr); gap: 18px; }
+    .vector-side, .component-side { min-width: 0; }
+    .source-vectors { display: flex; flex-wrap: wrap; gap: 7px 16px; margin: 0 0 10px; font-size: 12px; }
+    .source-vectors span { color: var(--muted); }
+    .source-vectors code { color: var(--ink); font-size: 12px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 5px; background: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 7px 8px; border-bottom: 1px solid #e7edf1; text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    thead th { color: var(--muted); background: #f7f9fa; font-size: 11px; font-weight: 600; }
+    tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+    tbody th { font-weight: 600; }
+    .input-row th { color: var(--teal); }
+    .memory-row th { color: var(--orange); }
+    .output-row { background: var(--blue-light); font-weight: 700; }
+    .component-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 9px; }
+    .component-tabs button[aria-pressed="true"] { border-color: var(--blue); color: #fff; background: var(--blue); }
+    .calculation-line { margin: 6px 0; padding: 7px 9px; border-left: 3px solid var(--line); background: #fff; font-size: 12px; overflow-wrap: anywhere; }
+    .calculation-line.input { border-color: var(--teal); }
+    .calculation-line.memory { border-color: var(--orange); }
+    .calculation-line.result { border-color: var(--blue); font-weight: 700; }
+    .calculation-line code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .initial-message { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+    [hidden] { display: none !important; }
+    .parameters summary { cursor: pointer; font-size: 17px; font-weight: 700; }
+    .parameter-note { margin: 5px 0 10px; color: var(--muted); font-size: 12px; }
+    .matrix-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .matrix-grid > div { min-width: 0; }
+    .matrix-grid h3 { margin-bottom: 7px; }
+    .matrix-grid table { min-width: 365px; }
+    .matrix-grid .active-row { background: var(--teal-light); }
+    .matrix-grid .selected-column { background: var(--blue-light); }
+    .matrix-grid .negative { color: #a34c35; }
+    .bias-note { margin: 10px 0 0; font-size: 12px; }
+    .output-section .table-wrap { margin-top: 9px; }
+    .output-section table { min-width: 600px; }
+    .output-section tbody tr.is-current { background: var(--teal-light); }
+    .output-section tbody tr.is-future { color: #8996a0; }
+    @media (max-width: 950px) {
+      .unroll { gap: 5px; }
+      .initial-state { flex-basis: 86px; }
+      .flow-arrow { flex-basis: 13px; }
+      .stage-card { padding: 8px; }
+      .stage-card .state-values span { font-size: 10px; }
+    }
+    @media (max-width: 760px) {
+      .detail-grid, .matrix-grid { grid-template-columns: minmax(0, 1fr); }
+      .unroll { flex-direction: column; align-items: stretch; gap: 5px; }
+      .initial-state { flex-basis: auto; flex-direction: row; padding: 5px; }
+      .flow-arrow { flex-basis: auto; height: 17px; transform: rotate(90deg); }
+      .stage-card { flex-basis: auto; }
+      .stage-card .state-values span { font-size: 11px; }
+      .toolbar .restore { margin-left: 0; }
+    }
+    @media (max-width: 430px) {
+      .page { width: calc(100% - 20px); }
+      h1 { font-size: 22px; }
+      .formula-band code { font-size: 13px; }
+      .toolbar button { padding: 5px 8px; }
+      .progress { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <nav class="topbar" aria-label="ページナビゲーション"><a href="../index.html">← デモ一覧へ戻る</a></nav>
+    <header>
+      <h1>RNNの状態更新</h1>
+      <p class="intro">入力3次元、隠れ状態4次元。同じ重みを使いながら、前の状態を次の時刻へ渡します。</p>
+    </header>
+
+    <div class="formula-band">
+      <code>h = tanh(x @ Wx + h @ Wh + b)</code>
+      <span>x: 1×3　Wx: 3×4　h: 1×4　Wh: 4×4　b: 4</span>
+    </div>
+
+    <div class="toolbar" aria-label="時刻の操作">
+      <span id="progress" class="progress" aria-live="polite">時刻 1 / 3</span>
+      <button id="firstButton" type="button">初期状態</button>
+      <button id="previousButton" type="button">前へ</button>
+      <button id="nextButton" class="primary" type="button">次へ</button>
+      <button id="playButton" type="button">自動再生</button>
+      <button id="restoreButton" class="restore" type="button">入力を戻す</button>
+    </div>
+
+    <section class="network" aria-labelledby="network-heading">
+      <div class="section-heading">
+        <h2 id="network-heading">ネットワーク構造（1時刻分）</h2>
+        <p id="network-caption">t = 1：x₁ と h₀ から h₁ を計算</p>
+      </div>
+      <div class="network-frame">
+        <svg class="network-svg" viewBox="0 0 900 400" role="img" aria-labelledby="network-title network-desc">
+          <title id="network-title">入力3次元、前の隠れ状態4次元、新しい隠れ状態4次元のRNNネットワーク</title>
+          <desc id="network-desc">入力の各成分は Wx で4つの新しい状態に、前の状態の各成分は Wh で同じ4つの状態につながる。線の太さは今回の入力値と重みの積の絶対値を表す。これを3時刻で共有する。</desc>
+          <text class="group-label" x="52" y="31">入力 xₜ</text>
+          <text class="group-detail" x="52" y="49">3次元</text>
+          <text class="group-label" x="52" y="194">前の状態 hₜ₋₁</text>
+          <text class="group-detail" x="235" y="194">4次元</text>
+          <text class="group-label" x="720" y="31">新しい状態 hₜ</text>
+          <text class="group-detail" x="720" y="49">4次元 / tanh</text>
+          <g id="network-edges"></g>
+          <g id="network-nodes"></g>
+          <text class="weight-label input-weight" x="310" y="385">Wx：3 × 4</text>
+          <text class="weight-label memory-weight" x="480" y="385">Wh：4 × 4</text>
+        </svg>
+      </div>
+      <p class="network-note">線が太いほど寄与 |値 × 重み| が大きい。寄与0の接続は薄い細線で表示。</p>
+    </section>
+
+    <section aria-labelledby="unroll-heading">
+      <div class="section-heading">
+        <h2 id="unroll-heading">時刻方向に展開</h2>
+        <p>各RNNセルは同じ Wx・Wh・b を使用</p>
+      </div>
+      <div class="unroll">
+        <div class="initial-state"><strong>h<sub>0</sub></strong><code>[0, 0, 0, 0]</code></div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <article class="stage-card" data-step="1">
+          <div class="stage-top"><button type="button" class="stage-button">t = 1</button><span class="stage-status">選択中</span></div>
+          <select class="input-select" aria-label="時刻1の入力"><option value="0">x₁ = [1, 0, 0]</option><option value="1">x₁ = [0, 1, 0]</option><option value="2">x₁ = [0, 0, 1]</option></select>
+          <div class="onehot" aria-label="入力ベクトル"></div>
+          <div class="cell-formula"><span class="input-path">x₁Wx</span> + <span class="memory-path">h₀Wh</span> → tanh</div>
+          <div class="state-caption"><strong>h₁</strong>　隠れ状態（4次元）</div>
+          <div class="state-values"></div>
+        </article>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <article class="stage-card" data-step="2">
+          <div class="stage-top"><button type="button" class="stage-button">t = 2</button><span class="stage-status">未計算</span></div>
+          <select class="input-select" aria-label="時刻2の入力"><option value="0">x₂ = [1, 0, 0]</option><option value="1" selected>x₂ = [0, 1, 0]</option><option value="2">x₂ = [0, 0, 1]</option></select>
+          <div class="onehot" aria-label="入力ベクトル"></div>
+          <div class="cell-formula"><span class="input-path">x₂Wx</span> + <span class="memory-path">h₁Wh</span> → tanh</div>
+          <div class="state-caption"><strong>h₂</strong>　隠れ状態（4次元）</div>
+          <div class="state-values"></div>
+        </article>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <article class="stage-card" data-step="3">
+          <div class="stage-top"><button type="button" class="stage-button">t = 3</button><span class="stage-status">未計算</span></div>
+          <select class="input-select" aria-label="時刻3の入力"><option value="0">x₃ = [1, 0, 0]</option><option value="1">x₃ = [0, 1, 0]</option><option value="2" selected>x₃ = [0, 0, 1]</option></select>
+          <div class="onehot" aria-label="入力ベクトル"></div>
+          <div class="cell-formula"><span class="input-path">x₃Wx</span> + <span class="memory-path">h₂Wh</span> → tanh</div>
+          <div class="state-caption"><strong>h₃</strong>　隠れ状態（4次元）</div>
+          <div class="state-values"></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="detail" aria-labelledby="detail-heading">
+      <div class="section-heading"><h2 id="detail-heading">時刻1の計算</h2><p>行ベクトル × 行列 → 4次元の状態</p></div>
+      <p id="initialMessage" class="initial-message" hidden>h₀ = [0, 0, 0, 0]。まだ入力を処理していません。</p>
+      <div id="calculationContent" class="detail-grid">
+        <div class="vector-side">
+          <div class="source-vectors"><div><span id="inputLabel">x₁</span> = <code id="inputVector">[1, 0, 0]</code></div><div><span id="previousLabel">h₀</span> = <code id="previousVector">[0, 0, 0, 0]</code></div></div>
+          <div class="table-wrap">
+            <table aria-label="4次元の状態更新の内訳">
+              <thead><tr><th scope="col">計算</th><th scope="col">[0]</th><th scope="col">[1]</th><th scope="col">[2]</th><th scope="col">[3]</th></tr></thead>
+              <tbody id="calculationRows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="component-side">
+          <h3>成分ごとの計算</h3>
+          <div class="component-tabs" role="group" aria-label="隠れ状態の成分">
+            <button type="button" data-component="0" aria-pressed="true">h[0]</button>
+            <button type="button" data-component="1" aria-pressed="false">h[1]</button>
+            <button type="button" data-component="2" aria-pressed="false">h[2]</button>
+            <button type="button" data-component="3" aria-pressed="false">h[3]</button>
+          </div>
+          <p id="inputCalculation" class="calculation-line input"></p>
+          <p id="memoryCalculation" class="calculation-line memory"></p>
+          <p id="resultCalculation" class="calculation-line result"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="parameters" aria-label="共有パラメータ">
+      <details open>
+        <summary>共有パラメータ Wx・Wh・b</summary>
+        <p class="parameter-note">NumPy の default_rng(0) と normal(0, 0.1) で生成した値。各時刻で同じ行列を使います。</p>
+        <div class="matrix-grid">
+          <div><h3>Wx（3 × 4）：入力から隠れ状態へ</h3><div class="table-wrap"><table id="wxTable" aria-label="入力重み行列 Wx"></table></div></div>
+          <div><h3>Wh（4 × 4）：前の状態から次の状態へ</h3><div class="table-wrap"><table id="whTable" aria-label="再帰重み行列 Wh"></table></div></div>
+        </div>
+        <p class="bias-note">バイアス b = [0, 0, 0, 0]</p>
+      </details>
+    </section>
+
+    <section class="output-section" aria-labelledby="output-heading">
+      <div class="section-heading"><h2 id="output-heading">print(h) の出力</h2><p>表示は小数点以下8桁。内部計算は丸めずに継続</p></div>
+      <div class="table-wrap">
+        <table aria-label="各時刻の隠れ状態">
+          <thead><tr><th scope="col">時刻</th><th scope="col">h[0]</th><th scope="col">h[1]</th><th scope="col">h[2]</th><th scope="col">h[3]</th></tr></thead>
+          <tbody id="outputRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    // NumPy default_rng(0) で生成した行列を、丸めずに埋め込む。
+    const Wx = [
+      [0.01257302210933933, -0.013210486329130189, 0.06404226504432821, 0.010490011715303971],
+      [-0.0535669373161111, 0.03615950549094848, 0.13040000451301373, 0.09470809631292422],
+      [-0.07037352358069926, -0.12654214710460526, -0.06232744625373522, 0.00413259793472436],
+    ];
+    const Wh = [
+      [-0.23250307746388343, -0.021879166393254573, -0.12459109472530652, -0.07322673547034517],
+      [-0.054425898285730995, -0.031630015636915455, 0.04116305363741329, 0.10425133694426776],
+      [-0.012853466294403426, 0.1366463470549686, -0.06651946734866136, 0.035151007009301974],
+      [0.09034701816518087, 0.009401229776087457, -0.07434992493538084, -0.09217253762584195],
+    ];
+    const b = [0, 0, 0, 0];
+    const inputChoices = [0, 1, 2];
+    const stageCards = [...document.querySelectorAll(".stage-card")];
+    let states = [];
+    let currentStep = 1;
+    let selectedComponent = 0;
+    let playTimer = null;
+    const svgNamespace = "http://www.w3.org/2000/svg";
+    const networkPositions = {
+      input: [75, 115, 155].map((y) => ({ x: 110, y })),
+      memory: [225, 265, 305, 345].map((y) => ({ x: 110, y })),
+      output: [75, 165, 255, 345].map((y) => ({ x: 760, y })),
+    };
+
+    function createSvgElement(tag, attributes) {
+      const element = document.createElementNS(svgNamespace, tag);
+      Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, String(value)));
+      return element;
+    }
+
+    function buildNetwork() {
+      const edges = document.getElementById("network-edges");
+      const nodes = document.getElementById("network-nodes");
+      [["input", "edge-input"], ["memory", "edge-memory"]].forEach(([kind, className]) => {
+        networkPositions[kind].forEach((source, sourceIndex) => {
+          networkPositions.output.forEach((target, targetIndex) => {
+            edges.append(createSvgElement("line", {
+              x1: source.x + 18, y1: source.y, x2: target.x - 18, y2: target.y,
+              class: `edge ${className}`, "data-kind": kind,
+              "data-source": sourceIndex, "data-target": targetIndex,
+            }));
+          });
+        });
+      });
+      [["input", "x"], ["memory", "h"], ["output", "h"]].forEach(([kind, label]) => {
+        networkPositions[kind].forEach((position, index) => {
+          const node = createSvgElement("g", { class: `node ${kind}-node`, "data-kind": kind, "data-index": index });
+          node.append(createSvgElement("circle", { cx: position.x, cy: position.y, r: 18 }));
+          const text = createSvgElement("text", { x: position.x, y: position.y });
+          text.textContent = `${label}[${index}]`;
+          node.append(text);
+          nodes.append(node);
+        });
+      });
+    }
+
+    function renderNetwork() {
+      const active = currentStep > 0;
+      const choice = active ? inputChoices[currentStep - 1] : -1;
+      const state = active ? states[currentStep - 1] : null;
+      document.getElementById("network-caption").textContent = active
+        ? `t = ${currentStep}：x${currentStep} と h${currentStep - 1} から h${currentStep} を計算`
+        : "初期状態：まだ入力を処理していません";
+      document.querySelectorAll("#network-nodes .node").forEach((node) => {
+        const kind = node.dataset.kind;
+        const index = Number(node.dataset.index);
+        node.classList.toggle("is-active", active && (kind === "input" ? index === choice : kind === "output" ? index === selectedComponent : Math.abs(state.previous[index]) > 1e-12));
+      });
+      document.querySelectorAll("#network-edges .edge").forEach((edge) => {
+        const source = Number(edge.dataset.source);
+        const target = Number(edge.dataset.target);
+        const memory = edge.dataset.kind === "memory";
+        const value = active ? (memory ? state.previous[source] : state.x[source]) : 0;
+        const weight = memory ? Wh[source][target] : Wx[source][target];
+        const contribution = value * weight;
+        edge.style.strokeWidth = contribution === 0 ? "1" : String(Math.min(8, 1 + 55 * Math.abs(contribution)));
+        edge.style.opacity = contribution === 0 ? ".12" : ".85";
+      });
+    }
+
+    function format(value, digits = 5) {
+      return (Math.abs(value) < 0.5 * 10 ** -digits ? 0 : value).toFixed(digits);
+    }
+
+    function vectorText(vector, digits) {
+      return `[${vector.map((value) => digits === 0 ? String(value) : format(value, digits)).join(", ")}]`;
+    }
+
+    function computeStates() {
+      let previous = [0, 0, 0, 0];
+      return inputChoices.map((choice) => {
+        const x = [0, 0, 0];
+        x[choice] = 1;
+        const input = [0, 0, 0, 0];
+        const memory = [0, 0, 0, 0];
+        for (let j = 0; j < 4; j += 1) {
+          for (let i = 0; i < 3; i += 1) input[j] += x[i] * Wx[i][j];
+          for (let i = 0; i < 4; i += 1) memory[j] += previous[i] * Wh[i][j];
+        }
+        const z = input.map((value, j) => value + memory[j] + b[j]);
+        const h = z.map((value) => Math.tanh(value));
+        const state = { x, previous: [...previous], input, memory, z, h };
+        previous = h;
+        return state;
+      });
+    }
+
+    function appendCells(parent, values, className = "") {
+      parent.replaceChildren();
+      values.forEach((value) => {
+        const cell = document.createElement("span");
+        cell.textContent = value;
+        if (className) cell.className = className;
+        parent.append(cell);
+      });
+    }
+
+    function renderStages() {
+      stageCards.forEach((card, index) => {
+        const step = index + 1;
+        const state = states[index];
+        card.classList.toggle("is-current", currentStep === step);
+        card.classList.toggle("is-complete", currentStep >= step);
+        card.querySelector(".stage-status").textContent = currentStep === step ? "選択中" : currentStep > step ? "計算済み" : "未計算";
+        card.querySelector(".stage-button").setAttribute("aria-current", currentStep === step ? "step" : "false");
+        card.querySelector(".input-select").value = String(inputChoices[index]);
+        const onehot = card.querySelector(".onehot");
+        appendCells(onehot, state.x.map(String));
+        [...onehot.children].forEach((cell, i) => cell.classList.toggle("is-one", state.x[i] === 1));
+        appendCells(card.querySelector(".state-values"), currentStep >= step ? state.h.map((value) => format(value, 3)) : ["—", "—", "—", "—"]);
+      });
+    }
+
+    function renderCalculationRows(state) {
+      const rows = [
+        ["x @ Wx", state.input, "input-row"],
+        ["h前 @ Wh", state.memory, "memory-row"],
+        ["z = 合計 + b", state.z, ""],
+        ["h = tanh(z)", state.h, "output-row"],
+      ];
+      const tbody = document.getElementById("calculationRows");
+      tbody.replaceChildren();
+      rows.forEach(([label, values, className]) => {
+        const tr = document.createElement("tr");
+        tr.className = className;
+        const heading = document.createElement("th");
+        heading.scope = "row";
+        heading.textContent = label;
+        tr.append(heading);
+        values.forEach((value) => {
+          const td = document.createElement("td");
+          td.textContent = format(value);
+          tr.append(td);
+        });
+        tbody.append(tr);
+      });
+    }
+
+    function renderComponent(state) {
+      const j = selectedComponent;
+      document.querySelectorAll("[data-component]").forEach((button) => {
+        button.setAttribute("aria-pressed", String(Number(button.dataset.component) === j));
+      });
+      const inputTerms = state.x.map((value, i) => `${value}×(${format(Wx[i][j])})`).join(" + ");
+      const memoryTerms = state.previous.map((value, i) => `(${format(value)})×(${format(Wh[i][j])})`).join(" + ");
+      document.getElementById("inputCalculation").textContent = `入力: ${inputTerms} = ${format(state.input[j])}`;
+      document.getElementById("memoryCalculation").textContent = `前の状態: ${memoryTerms} = ${format(state.memory[j])}`;
+      document.getElementById("resultCalculation").textContent = `h${currentStep}[${j}] = tanh(${format(state.input[j])} + (${format(state.memory[j])}) + ${format(b[j])}) = ${format(state.h[j])}`;
+    }
+
+    function renderMatrix(tableId, matrix, prefix) {
+      const table = document.getElementById(tableId);
+      table.replaceChildren();
+      const thead = document.createElement("thead");
+      const headingRow = document.createElement("tr");
+      [prefix, "h[0]", "h[1]", "h[2]", "h[3]"].forEach((label) => {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = label;
+        headingRow.append(th);
+      });
+      thead.append(headingRow);
+      const tbody = document.createElement("tbody");
+      matrix.forEach((row, i) => {
+        const tr = document.createElement("tr");
+        if (prefix === "x" && currentStep > 0 && inputChoices[currentStep - 1] === i) tr.classList.add("active-row");
+        const th = document.createElement("th");
+        th.scope = "row";
+        th.textContent = `${prefix}[${i}]`;
+        tr.append(th);
+        row.forEach((value, j) => {
+          const td = document.createElement("td");
+          td.textContent = format(value, 4);
+          td.title = String(value);
+          if (value < 0) td.classList.add("negative");
+          if (currentStep > 0 && j === selectedComponent) td.classList.add("selected-column");
+          tr.append(td);
+        });
+        tbody.append(tr);
+      });
+      table.append(thead, tbody);
+    }
+
+    function renderOutput() {
+      const tbody = document.getElementById("outputRows");
+      tbody.replaceChildren();
+      states.forEach((state, index) => {
+        const step = index + 1;
+        const tr = document.createElement("tr");
+        if (currentStep === step) tr.classList.add("is-current");
+        if (currentStep < step) tr.classList.add("is-future");
+        const th = document.createElement("th");
+        th.scope = "row";
+        th.textContent = `t = ${step}`;
+        tr.append(th);
+        (currentStep >= step ? state.h.map((value) => format(value, 8)) : ["—", "—", "—", "—"]).forEach((value) => {
+          const td = document.createElement("td");
+          td.textContent = value;
+          tr.append(td);
+        });
+        tbody.append(tr);
+      });
+    }
+
+    function render() {
+      states = computeStates();
+      document.getElementById("progress").textContent = `時刻 ${currentStep} / 3`;
+      document.getElementById("previousButton").disabled = currentStep === 0;
+      document.getElementById("nextButton").disabled = currentStep === 3;
+      document.getElementById("firstButton").disabled = currentStep === 0;
+      document.getElementById("playButton").textContent = playTimer === null ? "自動再生" : "停止";
+      renderNetwork();
+      renderStages();
+      const hasStep = currentStep > 0;
+      document.getElementById("detail-heading").textContent = hasStep ? `時刻${currentStep}の計算` : "初期状態 h₀";
+      document.getElementById("initialMessage").hidden = hasStep;
+      document.getElementById("calculationContent").hidden = !hasStep;
+      if (hasStep) {
+        const state = states[currentStep - 1];
+        document.getElementById("inputLabel").textContent = `x${currentStep}`;
+        document.getElementById("previousLabel").textContent = `h${currentStep - 1}`;
+        document.getElementById("inputVector").textContent = vectorText(state.x, 0);
+        document.getElementById("previousVector").textContent = vectorText(state.previous, 5);
+        renderCalculationRows(state);
+        renderComponent(state);
+      }
+      renderMatrix("wxTable", Wx, "x");
+      renderMatrix("whTable", Wh, "h前");
+      renderOutput();
+    }
+
+    function stopPlayback() {
+      if (playTimer !== null) clearInterval(playTimer);
+      playTimer = null;
+      render();
+    }
+
+    function setStep(step) {
+      currentStep = Math.max(0, Math.min(3, step));
+      if (currentStep === 3 && playTimer !== null) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+      render();
+    }
+
+    document.getElementById("firstButton").addEventListener("click", () => { stopPlayback(); setStep(0); });
+    document.getElementById("previousButton").addEventListener("click", () => { stopPlayback(); setStep(currentStep - 1); });
+    document.getElementById("nextButton").addEventListener("click", () => { stopPlayback(); setStep(currentStep + 1); });
+    document.getElementById("playButton").addEventListener("click", () => {
+      if (playTimer !== null) { stopPlayback(); return; }
+      if (currentStep === 3) currentStep = 0;
+      setStep(currentStep + 1);
+      if (currentStep < 3) {
+        playTimer = setInterval(() => setStep(currentStep + 1), 1100);
+        render();
+      }
+    });
+    document.getElementById("restoreButton").addEventListener("click", () => {
+      stopPlayback();
+      inputChoices.splice(0, 3, 0, 1, 2);
+      selectedComponent = 0;
+      setStep(1);
+    });
+    stageCards.forEach((card, index) => {
+      card.querySelector(".stage-button").addEventListener("click", () => { stopPlayback(); setStep(index + 1); });
+      card.querySelector(".input-select").addEventListener("change", (event) => {
+        const choice = Number(event.target.value);
+        stopPlayback();
+        inputChoices[index] = choice;
+        render();
+      });
+    });
+    document.querySelectorAll("[data-component]").forEach((button) => {
+      button.addEventListener("click", () => {
+        selectedComponent = Number(button.dataset.component);
+        render();
+      });
+    });
+    buildNetwork();
+    render();
+  </script>
+</body>
+</html>

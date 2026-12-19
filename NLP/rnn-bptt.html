@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RNNの学習とBPTT | 自然言語処理2026</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="rnn-bptt.css">
+  <script defer src="vendor/lucide.min.js"></script>
+  <script defer src="rnnlm-core.js"></script>
+  <script defer src="rnn-bptt.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div><small>自然言語処理2026 · RNNの学習</small><h1>RNNの学習とBPTT</h1></div>
+    <nav aria-label="教材リンク"><a href="cbow-to-rnn.html"><i data-lucide="arrow-left" aria-hidden="true"></i>RNN言語モデル</a><a href="lstm-memory.html">LSTM<i data-lucide="arrow-right" aria-hidden="true"></i></a><a href="index.html"><i data-lucide="home" aria-hidden="true"></i>NLP TOP</a></nav>
+  </header>
+  <div class="workspace">
+    <aside>
+      <h2>学習する語列</h2>
+      <label for="example">例文</label>
+      <select id="example"><option value="short">英文 · 4語</option><option value="long">英文 · 8語</option><option value="repeat">同じ語が再登場</option><option value="jp">日本語 · 分かち書き</option></select>
+      <p id="corpus" class="corpus"></p>
+      <p class="note">左の語を入力し、その直後の語を正解とする。最後の語は正解としてのみ使う。</p>
+      <label for="rate">学習率 η</label>
+      <select id="rate"><option value="0.1">0.1</option><option value="0.3" selected>0.3</option><option value="0.7">0.7</option></select>
+      <dl class="stats"><div><dt>更新回数</dt><dd id="epoch">0</dd></div><div><dt>語彙数 V</dt><dd id="vocab"></dd></div><div><dt>予測回数 T</dt><dd id="length"></dd></div><div><dt>平均損失 L</dt><dd id="loss"></dd></div></dl>
+      <button id="reset" type="button"><i data-lucide="rotate-ccw" aria-hidden="true"></i>初期状態へ</button>
+      <p class="note">計算を追うため隠れ状態は1次元。実際に順伝播・逆伝播を計算する小さなRNN。表示値は小数4桁に丸める。</p>
+      <a class="guide-link" href="#guide">記号と計算の解説<i data-lucide="arrow-down" aria-hidden="true"></i></a>
+    </aside>
+    <main>
+      <div class="tabs" role="tablist" aria-label="学習の段階">
+        <button id="tab-0" role="tab" aria-controls="stage" aria-selected="true" data-phase="0">1. 順伝播</button>
+        <button id="tab-1" role="tab" aria-controls="stage" aria-selected="false" data-phase="1" tabindex="-1">2. 損失</button>
+        <button id="tab-2" role="tab" aria-controls="stage" aria-selected="false" data-phase="2" tabindex="-1">3. 逆伝播</button>
+        <button id="tab-3" role="tab" aria-controls="stage" aria-selected="false" data-phase="3" tabindex="-1">4. 重み更新</button>
+      </div>
+      <section id="stage" role="tabpanel" aria-labelledby="tab-0">
+        <div class="heading"><h2 id="stage-title"></h2><div class="time-nav"><button id="previous" title="前の時刻" aria-label="前の時刻"><i data-lucide="chevron-left" aria-hidden="true"></i></button><span id="time"></span><button id="next" title="次の時刻" aria-label="次の時刻"><i data-lucide="chevron-right" aria-hidden="true"></i></button></div></div>
+        <p id="lead"></p>
+        <div class="legend"><span class="forward-key">順伝播：左 → 右</span><span class="backward-key">逆伝播：右 → 左</span><span>すべての時刻で同じ重みを使う</span></div>
+        <div id="network-scroll" class="network-scroll"><svg id="network" role="group" aria-label="時間方向に展開したRNN"></svg></div>
+        <div class="analysis"><section id="calculation" aria-label="選択中の時刻の計算"></section><section id="evidence" aria-label="計算の内訳"></section></div>
+        <div class="stage-actions"><span id="status" role="status"></span><button id="advance" class="primary" type="button"></button></div>
+      </section>
+      <section id="guide" class="guide">
+        <h2>「過去へ誤差を伝える」とは</h2>
+        <p>BPTT は Backpropagation Through Time（時間方向の誤差逆伝播）。語を読んだ順に計算したRNNを、逆の順にたどり、損失を減らすために各重みをどちらへ動かせばよいか求める。文章を逆向きに読む学習ではない。</p>
+        <div class="guide-grid">
+          <article><h3>入力と状態を区別する</h3><p>t は入力の位置。xₜ はその語の埋め込み値で、単語IDではない。hₜ はその語まで読んだ後の状態。h₀ = 0から始め、aₜ = xₜwₓ + hₜ₋₁wₕ + b、hₜ = tanh(aₜ) と計算する。同じ語の x は同じでも、前の状態が違えば h は変わる。</p></article>
+          <article><h3>予測を損失に変える</h3><p>各語 k のスコア zₜ,ₖ = hₜvₖ + bₖ をsoftmaxで確率 pₜ,ₖ に変換する。正解語の確率 q が高いほど ℓₜ = −ln(q) は小さい。自然対数を使い、全T回の予測の平均 L = (ℓ₁ + … + ℓT) / T を最小化する。</p></article>
+          <article><h3>勾配は「変化への敏感さ」</h3><p>∂L/∂w は、重み w を少し増やしたときに損失 L がどの程度変わるかを表す。正なら w を減らす方向、負なら増やす方向へ更新する。確率でも「間違いの個数」でもない。微小な変化を表す量なので、大きな更新で損失が必ず下がるとは限らない。</p></article>
+          <article><h3>2つの経路が合流する</h3><p>hₜ は今の予測と次の状態の両方に使われる。そのため ∂L/∂hₜ は「今の予測からの勾配」と「未来から戻る勾配」の和。最後の時刻には未来の予測がないため、未来側の項は0になる。</p></article>
+          <article><h3>tanhを逆向きにたどる</h3><p>δₜ = ∂L/∂aₜ = (∂L/∂hₜ)(1 − hₜ²)。この δₜ に wₕ を掛けた値が、hₜ₋₁ へ戻る勾配。逆伝播では更新前の同じ重みを最後まで使い、途中で重みを書き換えない。</p></article>
+          <article><h3>重みを共有するので足す</h3><p>wₕ は各時刻に別々に存在する重みではなく、1つの共通パラメータ。各時刻からの寄与 hₜ₋₁δₜ をすべて足して ∂L/∂wₕ を求め、wₕ ← wₕ − η∂L/∂wₕ と1回更新する。ηは学習率。このページでは埋め込み・入力・出力の重みとバイアスも同時に更新する。</p></article>
+        </div>
+        <h3>この教材の範囲</h3>
+        <p>全時刻をたどる完全なBPTTを使用。通常は多次元のベクトル・行列で計算するが、ここでは隠れ状態を1次元にして中間値を示す。既存のRNN教材と同じエンジンを使用し、勾配全体のノルムが5を超えた場合は一律に縮小する（勾配クリッピング）。訓練する短文自身の損失であり、未知の文章での性能を示すものではない。</p>
+        <p>過去に戻るたびに重みとtanhの微分を掛けるため、勾配が小さくなる場合も大きくなる場合もある。長い系列での学習の難しさと、その緩和を目指す<a href="lstm-memory.html">LSTMの記憶の仕組み</a>につながる。</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

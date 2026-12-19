@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>係り受け解析を読む | 自然言語処理2026</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="dependency.css">
+  <script defer src="vendor/lucide.min.js"></script>
+  <script defer src="dependency.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div><small>自然言語処理2026 · 第5回 文法構造</small><h1>係り受け解析を読む</h1></div>
+    <nav aria-label="教材リンク"><a href="index.html"><i data-lucide="home" aria-hidden="true"></i>NLP TOP</a><a href="semantic-annotation.html"><i data-lucide="arrow-right" aria-hidden="true"></i>意味ラベル</a></nav>
+  </header>
+  <div class="workspace">
+    <aside class="controls">
+      <h2>文章を選ぶ</h2>
+      <label for="example">例文</label>
+      <select id="example">
+        <option value="library">基本：誰が・どこで・何を</option>
+        <option value="order">語順：猫と魚</option>
+        <option value="voice">能動と受け身：太郎と花子</option>
+        <option value="modifier">文節：白い犬</option>
+      </select>
+      <div id="variants" class="variants" aria-label="比較する文"></div>
+      <div class="control-rule"></div>
+      <span class="control-label">表示単位</span>
+      <div class="segmented" role="group" aria-label="表示単位">
+        <button type="button" data-mode="bunsetu" aria-pressed="true">文節</button>
+        <button type="button" data-mode="word" aria-pressed="false">語</button>
+      </div>
+      <p class="side-note">矢印は「係り元 → 係り先」。<b>ROOT</b>は文の中心。</p>
+      <div class="legend" aria-label="関係ラベルの色">
+        <span><i class="swatch subject"></i>主語</span>
+        <span><i class="swatch object"></i>目的語</span>
+        <span><i class="swatch modifier"></i>修飾・補足</span>
+        <span><i class="swatch function"></i>助詞など</span>
+      </div>
+      <p class="data-note">第5回演習の解析済み例文を使用。任意文の解析は行わない。</p>
+    </aside>
+    <main>
+      <div class="stage-head">
+        <span id="topic" class="topic"></span>
+        <h2 id="sentence"></h2>
+        <p id="question" class="question"></p>
+      </div>
+      <section class="diagram-section" aria-label="係り受けの図">
+        <div class="section-heading"><h3>関係の図</h3><span id="unit-count"></span></div>
+        <div class="diagram-scroll"><div id="diagram-inner" class="diagram-inner"><svg id="arcs" aria-label="係り受けの矢印"></svg><div id="nodes" class="nodes"></div></div></div>
+      </section>
+      <div class="readout">
+        <section class="relation-detail" aria-live="polite">
+          <span class="eyebrow">選択した関係</span>
+          <h3 id="relation-title"></h3>
+          <p id="relation-text"></p>
+        </section>
+        <section class="skeleton">
+          <span class="eyebrow">文の骨格</span>
+          <div id="roles" class="roles"></div>
+        </section>
+      </div>
+      <section id="comparison" class="comparison" hidden>
+        <div class="section-heading"><h3>2文を比較</h3><span id="comparison-note"></span></div>
+        <div id="comparison-rows" class="comparison-rows"></div>
+      </section>
+      <section class="table-section">
+        <div class="section-heading"><h3 id="table-heading">文節の関係</h3><span>行を選んでも図と連動</span></div>
+        <div class="table-scroll"><table><thead><tr><th id="unit-heading">文節</th><th>関係</th><th>係り先</th></tr></thead><tbody id="relations"></tbody></table></div>
+      </section>
+      <section class="explanation" aria-label="読み方の要点">
+        <h2>読み方の要点</h2>
+        <div class="explanation-grid">
+          <article><h3>矢印とROOT</h3><p>この図では係る側から係り先へ矢印を向ける。まずROOTを探し、そこに係る主語・目的語・補足を追う。演習ノートのdisplaCy図とは矢印の向きが異なる。</p></article>
+          <article><h3>語順と助詞</h3><p>「猫が魚を」と「魚を猫が」は語順が違っても、猫が主語、魚が目的語。助詞「が」「を」と関係ラベルを見ると、単語の並びだけでは分からない役割を読める。</p></article>
+          <article><h3>受け身の主語</h3><p>「花子が太郎に呼ばれた」では花子が文法上の主語。呼んだ行為者は太郎。「nsubj = 行為者」と決めつけず、受け身の形と補足語も見る。</p></article>
+        </div>
+      </section>
+    </main>
+  </div>
+  <footer>自然言語処理2026 · 第5回 係り受け解析</footer>
+</body>
+</html>

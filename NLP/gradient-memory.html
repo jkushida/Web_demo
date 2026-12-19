@@ -1,0 +1,21 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>勾配消失とLSTM</title><link rel="icon" href="data:,"><link rel="stylesheet" href="rnn-bptt.css"><link rel="stylesheet" href="sequence-lab.css"><script defer src="vendor/lucide.min.js"></script><script defer src="sequence-math.js"></script><script defer src="gradient-memory.js"></script></head><body>
+<header class="site-header"><div><small>自然言語処理2026 · 長い系列の学習</small><h1>勾配消失とLSTM</h1></div><nav aria-label="教材リンク"><a href="rnn-bptt.html">← BPTT</a><a href="lstm-memory.html">LSTMの状態</a><a href="text-generation.html">文章生成 →</a><a href="index.html">NLP TOP</a></nav></header>
+<div class="workspace"><aside class="lab-controls"><h2>勾配を比べる条件</h2><label for="preset">条件</label><select id="preset"><option value="vanish">小さくなる勾配</option><option value="retain">記憶経路を保つ</option><option value="explode">大きくなる勾配</option></select>
+<div class="control-pair"><div><label for="length">系列の長さ T <output id="length-value"></output></label><input id="length" type="range" min="2" max="40" value="20"></div><div><label for="weight">RNNの重み w <output id="weight-value"></output></label><input id="weight" type="range" min="-1.5" max="1.5" step="0.05" value="0.65"></div></div>
+<div class="control-pair"><div><label for="forget">残す割合 f <output id="forget-value"></output></label><input id="forget" type="range" min="0" max="1" step="0.05" value="0.95"></div><div><label for="signal">最初の入力 x₁ <output id="signal-value"></output></label><input id="signal" type="range" min="0" max="1" step="0.1" value="0.5"></div></div>
+<p class="note">x₂以降は0。初期状態は h₀ = c₀ = 0。LSTMの入力・出力ゲートは1、忘却ゲートfは全時刻で固定する。</p><a class="guide-link" href="#guide">何を比較しているか ↓</a></aside>
+<main><section class="lab-head"><h2>最後の損失から、過去の状態へ戻る勾配</h2><p>状態の大きさではなく「状態を少し変えたら最後の損失がどれだけ変わるか」を比べる。</p></section>
+<div class="metrics"><span>RNNの最終損失 <strong id="rnn-loss"></strong></span><span>LSTMの最終損失 <strong id="lstm-loss"></strong></span></div>
+<div class="legend"><span style="color:#b55925">橙：∂L_RNN/∂hₜ</span><span class="forward-key">緑：∂L_LSTM/∂cₜ</span><span>縦軸は絶対値の対数目盛り</span></div>
+<svg id="gradient-chart" class="chart" role="img" aria-label="過去へ戻る勾配の絶対値"></svg><p id="zero-note" class="hint"></p>
+<label for="time">確認する時刻 t <output id="time-value"></output></label><input id="time" type="range" min="1" max="20" value="1" style="width:100%;accent-color:#2468a4">
+<div class="analysis"><section><h3>RNN：重みとtanhの微分を掛ける</h3><div id="rnn-detail" class="formula back-formula"></div></section><section><h3>LSTM：記憶 c の直接の経路</h3><div id="lstm-detail" class="formula"></div></section></div>
+<details><summary>全時刻の状態と勾配</summary><div class="table-scroll"><table><thead><tr><th>t</th><th>RNN h</th><th>LSTM c</th><th>∂L_RNN/∂h</th><th>∂L_LSTM/∂c</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+<section id="guide" class="guide"><h2>小さい状態と、小さい勾配は別</h2><div class="guide-grid">
+<article><h3>1. 最後の時刻だけで損失を作る</h3><p>両方の出力を目標 y = 0.8に近づける。RNNは hT、LSTMは tanh(cT) を出力とし、それぞれ L = ½(出力 − 0.8)² を計算する。このページには各途中時刻の損失はない。BPTT教材の全時刻平均損失とは条件が異なる。</p></article>
+<article><h3>2. 勾配消失</h3><p>RNNでは1時刻戻るたびに w(1 − h²) を掛ける。この絶対値が1未満で続くと、昔の状態への勾配が小さくなる。古い情報を使うよう重みを調整する学習信号が弱くなる、という問題。出力や状態が0になるという意味ではない。</p></article>
+<article><h3>3. 勾配爆発</h3><p>掛ける値の絶対値が1を超え続けると勾配が大きくなる。「大きくなる勾配」は x₁ = 0で状態を0に保ち、tanhの微分を1にした例。wが1を超えるだけで必ず爆発するわけではない。入力が非ゼロならtanhの飽和によって微分が小さくなる場合もある。</p></article>
+<article><h3>4. LSTMの記憶経路</h3><p>固定したゲートの例では cₜ = f cₜ₋₁ + tanh(xₜ)。この直接経路の微分はfなので、T−t時刻戻ると f^(T−t) を掛ける。f = 1ならこの経路では縮まらず、f &lt; 1ならLSTMでも減衰する。</p></article>
+<article><h3>5. 比較する量の注意</h3><p>橙はRNNのhに対する勾配、緑はLSTMのcに対する勾配。状態の種類と最終損失が異なるため、線の高低だけで性能の優劣は判断できない。どちらも別々のモデルの同じ目標への二乗誤差を微分したもの。</p></article>
+<article><h3>6. 実際のLSTM</h3><p>実際にはゲート自体も入力と前の状態に依存し、記憶経路以外を通る勾配もある。ここは固定ゲートの1次元例に限定した正確な計算であり、学習済みLSTM全体の勾配ではない。重みの学習は実行しない。</p></article>
+</div><p>対数目盛りでは、同じ縦幅が同じ倍率の変化を表す。0は対数を取れないので点・線を描かず、数値欄で0と示す。符号は下の計算欄と表で確認できる。</p></section></main></div></body></html>

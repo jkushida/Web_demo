@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>意味ラベルを付ける | 自然言語処理2026</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="semantic-annotation.css">
+  <script defer src="vendor/lucide.min.js"></script>
+  <script defer src="semantic-annotation.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div><small>自然言語処理2026 · 第6回 意味情報</small><h1>意味ラベルを付ける</h1></div>
+    <nav aria-label="教材リンク"><a href="dependency.html"><i data-lucide="arrow-left" aria-hidden="true"></i>係り受け</a><a href="index.html"><i data-lucide="home" aria-hidden="true"></i>NLP TOP</a><a href="entity-extraction.html"><i data-lucide="arrow-right" aria-hidden="true"></i>抽出比較</a></nav>
+  </header>
+  <div class="workspace">
+    <aside class="controls">
+      <h2>文章</h2>
+      <label for="example">例文</label>
+      <select id="example">
+        <option value="main">名桜大学・沖縄県名護市</option>
+        <option value="alias">名桜大・名護市</option>
+      </select>
+      <p class="side-note">係り受けは語の役割。意味ラベルは語句の種類。同じ文を異なる視点で読む。</p>
+      <div class="rule"></div>
+      <h2>選択した範囲</h2>
+      <div id="selection" class="selection" aria-live="polite"></div>
+      <div class="label-actions" role="group" aria-label="意味ラベルを付ける">
+        <button type="button" data-label="ORG"><span class="swatch org"></span>組織 <small>ORG</small></button>
+        <button type="button" data-label="LOC"><span class="swatch loc"></span>場所 <small>LOC</small></button>
+        <button type="button" data-label="DATE"><span class="swatch date"></span>日付 <small>DATE</small></button>
+      </div>
+      <button id="remove" class="secondary" type="button"><i data-lucide="eraser" aria-hidden="true"></i>選択範囲のラベルを外す</button>
+      <p id="feedback" class="feedback" role="status"></p>
+      <button id="reset" class="reset" type="button"><i data-lucide="rotate-ccw" aria-hidden="true"></i>初期例に戻す</button>
+      <p class="data-note">人手で付けた教材用のラベル。任意文の自動解析ではない。</p>
+    </aside>
+    <main>
+      <div class="tabs" role="tablist" aria-label="学習内容">
+        <button id="tab-spans" role="tab" type="button" data-tab="spans" aria-selected="true" aria-controls="panel-spans">1. 範囲とラベル</button>
+        <button id="tab-overlap" role="tab" type="button" data-tab="overlap" aria-selected="false" aria-controls="panel-overlap">2. 候補の重なり</button>
+        <button id="tab-ids" role="tab" type="button" data-tab="ids" aria-selected="false" aria-controls="panel-ids">3. 知識ID</button>
+      </div>
+      <section id="panel-spans" role="tabpanel" aria-labelledby="tab-spans">
+        <div class="stage-head"><h2>語句の範囲に意味の種類を付ける</h2><p>主語・目的語は文法上の役割。ORG・LOC・DATEは語句の種類。</p></div>
+        <div class="sentence-area">
+          <div class="section-heading"><h3>例文</h3><span>語を2回選ぶと連続する範囲になる</span></div>
+          <div id="tokens" class="tokens" aria-label="範囲を選ぶ語"></div>
+          <p id="sentence-hint" class="sentence-hint"></p>
+        </div>
+        <div class="results">
+          <section class="span-section">
+            <div class="section-heading"><h3>付けたラベル</h3><span>終了位置は含まない</span></div>
+            <div class="table-scroll"><table><thead><tr><th>表現</th><th>種類</th><th>文字範囲 [開始, 終了)</th></tr></thead><tbody id="span-rows"></tbody></table></div>
+          </section>
+          <section class="bio-section">
+            <div class="section-heading"><h3>BIO記法</h3><span>B: 先頭 / I: 続き / O: 範囲外</span></div>
+            <div id="bio" class="bio" aria-label="語ごとのBIOタグ"></div>
+          </section>
+        </div>
+        <section class="explanation"><h3>境界に注目</h3><p>「2026年4月1日に」のうちDATEは「2026年4月1日」だけ。助詞「に」は範囲外。係り受けの単位と意味ラベルの範囲は一致しなくてもよい。</p></section>
+      </section>
+      <section id="panel-overlap" role="tabpanel" aria-labelledby="tab-overlap" hidden>
+        <div class="stage-head"><h2>重なった候補は優先順で一つに決める</h2><p>「12.5%」には割合と数値の候補が重なる。どちらを優先するかで結果が変わる。</p></div>
+        <div class="overlap-toolbar"><div class="segmented" role="group" aria-label="候補の優先順"><button type="button" data-priority="percent" aria-pressed="true">割合を優先</button><button type="button" data-priority="number" aria-pressed="false">数値を優先</button></div></div>
+        <p id="overlap-source" class="overlap-source">前年比12.5%増、350000人。</p>
+        <div class="table-scroll"><table><thead><tr><th>候補</th><th>種類</th><th>範囲</th><th>判定</th></tr></thead><tbody id="candidate-rows"></tbody></table></div>
+        <div class="explanation"><h3>優先順もアノテーションの基準</h3><p id="overlap-summary"></p></div>
+      </section>
+      <section id="panel-ids" role="tabpanel" aria-labelledby="tab-ids" hidden>
+        <div class="stage-head"><h2>意味の種類と「どの対象か」は別</h2><p>ORGは組織という種類。知識IDは、知識データ内の個別の対象を指す。</p></div>
+        <div class="id-flow"><span id="id-surface">名桜大学</span><i data-lucide="arrow-right" aria-hidden="true"></i><span class="org-text">ORG</span><i data-lucide="arrow-right" aria-hidden="true"></i><strong>EX-ORG-001</strong></div>
+        <div class="table-scroll"><table><thead><tr><th>文中の表現</th><th>意味ラベル</th><th>対応先</th></tr></thead><tbody><tr><td>名桜大学 / 名桜大</td><td>ORG</td><td>EX-ORG-001</td></tr><tr><td>沖縄県名護市 / 名護市</td><td>LOC</td><td>EX-LOC-001</td></tr><tr><td>2026年4月1日</td><td>DATE</td><td>2026-04-01（日付の正規化値）</td></tr></tbody></table></div>
+        <div class="explanation"><h3>同じラベルでもIDは同じとは限らない</h3><p>大学名はどれもORGだが、大学ごとに知識IDは異なる。「名桜大学」と「名桜大」のような表記揺れは、同じ対象なら同じIDへつなぐ。名前が一致しても同名の別対象なら確定できず、未登録ならIDは付けない。</p><p>EXで始まるIDと対応表は授業用の架空データ。DATEの右欄は知識IDではなく日付をそろえた値。</p></div>
+      </section>
+    </main>
+  </div>
+  <footer>自然言語処理2026 · 第6回 意味情報とアノテーション</footer>
+</body>
+</html>
