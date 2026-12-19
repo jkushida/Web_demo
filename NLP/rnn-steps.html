@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>次の単語を予測する RNN 言語モデル | 自然言語処理2026</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css?v=20261209-b">
+  <style>
+    .abbr-line{font-size:13px;color:var(--muted);margin:0 0 14px;line-height:1.7}
+    .abbr-line b{color:var(--ink)}
+    .route{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 18px}
+    .route button{display:block;text-align:left;border:1px solid var(--line);border-radius:6px;background:#fafbf9;padding:9px 11px;min-height:0;position:relative}
+    .route button .lesson{display:block;font-size:11px;color:var(--muted);font-weight:600}
+    .route button .what{display:block;font-size:15px;margin:3px 0 2px}
+    .route button small{display:block;font-size:11.5px;color:var(--muted);font-weight:500;line-height:1.5}
+    .route button[aria-current=true]{border-color:var(--teal);background:var(--teal-light);box-shadow:inset 0 -3px 0 var(--teal)}
+    .route button[aria-current=true] .what{color:var(--teal)}
+    .route button.visited .lesson::after{content:" ✓";color:var(--teal)}
+    .tab-title{font-size:20px;margin:16px 0 6px}
+    .tab-lead{font-size:15px;margin:0 0 6px;color:var(--ink);line-height:1.8}
+    .goal{font-size:15px;margin:0 0 14px;padding:8px 12px;background:#fff8e8;border-radius:5px;line-height:1.7}
+    .goal b{color:var(--gold)}
+    .map-wrap{border:1px solid var(--line);border-radius:6px;background:#fbfcfb;margin:0 0 18px}
+    .map-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px 0;flex-wrap:wrap}
+    .map-title{font-size:13px;color:var(--muted);font-weight:600}
+    .map-title b{color:var(--teal)}
+    .map-legend{font-size:12.5px;color:var(--muted);margin:0;padding:0 12px 8px 28px;line-height:1.6}
+    .time-info{font-size:15px;font-weight:650;white-space:nowrap}
+    .time-info .in{color:var(--teal)}.time-info .ans{color:var(--red)}
+    .scroll{overflow-x:auto}
+    .fig{width:100%;height:auto;display:block;background:#fbfcfb;border:1px solid var(--line);border-radius:6px}
+    .fig.wide{min-width:820px}
+    .map-wrap .fig{border:0;background:none}
+    .map-wrap.head-only .scroll,.map-wrap.head-only .map-legend{display:none}
+    .map-wrap.head-only .map-head{padding-bottom:8px}
+    .fig text{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif}
+    .fig text.halo{paint-order:stroke;stroke:#fbfcfb;stroke-width:4px;stroke-linejoin:round}
+    .fig [data-t]{cursor:pointer}
+    .fig [data-t]:hover .wordbtn{stroke-width:3}
+    .fig [data-golayer]:hover .gobox{stroke-width:3.2}
+    .settings .training-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}.settings .training-buttons button{white-space:nowrap;min-width:0}.settings .training-buttons #train{grid-column:1/-1}
+    .mode-buttons button:disabled{opacity:.4;cursor:default}
+    #cell-formula [data-link]{display:inline-block;padding:0 1px 3px;border-bottom:3px solid transparent}#cell-formula [data-link].linked{border-bottom-color:#b83f58}#cell-formula .op{margin:0 .22em}
+    .two-col{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px;align-items:start}
+    .calc{width:100%;border-collapse:collapse;font-size:15px}
+    .calc th,.calc td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+    .calc th{font-size:12px;color:var(--muted);font-weight:600}
+    .calc td.num{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:14px}
+    .calc td.expr{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px;color:var(--muted);line-height:1.6}
+    .calc tr.result td{font-weight:700;color:var(--gold);background:#fff8e8}
+    .calc tr.answer td{font-weight:700;color:var(--red);background:var(--red-light)}
+    .calc tr.top td{font-weight:700}
+    .calc tr.dim td{opacity:.35}
+    .calc tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+    .box-note{border-left:4px solid var(--teal);background:var(--teal-light);padding:10px 14px;font-size:15px;line-height:1.8;margin:14px 0}
+    .box-note.gold{border-color:#c98a12;background:#fff8e8}
+    .box-note.red{border-color:var(--red);background:var(--red-light)}
+    .check{border:2px dashed #c98a12;border-radius:6px;padding:10px 14px;margin:16px 0;font-size:15px;line-height:1.8;background:#fffdf6}
+    .check>b{color:var(--gold)}
+    .check details{margin-top:6px}
+    .check summary{cursor:pointer;color:var(--teal);font-weight:700;font-size:14px}
+    .check details p{margin:6px 0 0}
+    .mode-buttons{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap;align-items:center}
+    .mode-buttons .lbl{font-size:13px;color:var(--muted);font-weight:600;margin-right:4px}
+    .mode-buttons button[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}
+    .mode-buttons button.back[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+    .formula{font-size:19px;margin:6px 0 12px}
+    .hdim{margin:0 0 4px;font-size:15px;font-weight:700}
+    .hdim small{font-weight:500;color:var(--muted);font-size:13px;margin-left:8px}
+    svg.tex{display:inline-block;overflow:visible;flex:none}
+    small svg.tex,.metric-row span svg.tex,.calc th svg.tex{font-size:1.2em}
+    #expand-cell-body{line-height:2;white-space:normal;font-size:14.5px}
+    .exm .pm{display:inline-table;vertical-align:middle;border-collapse:separate;border-spacing:0;border-left:2px solid #5a6866;border-right:2px solid #5a6866;border-radius:9px;margin:2px 3px}
+    .exm .pm td{padding:0 8px;text-align:right;font-variant-numeric:tabular-nums;line-height:1.55;border-radius:3px}
+    .exm .ex-row,.exm .ex-line{padding:1px 6px;border-radius:4px}
+    .exm .ex-line{cursor:default}
+    .exm .ex-line.hl{background:#fff}
+    .exm .tk{padding:1px 3px;border-radius:3px}
+    .exm .vk.hl{background:#cfe3f7}.exm .wk.hl{background:#ffe2ad}
+    .exm .vk.hl2{background:#cfe3f7}.exm .wk.hl2{background:#ffe2ad}
+    .exm .rk.hl{background:#d8efe4}.exm .ex-res{margin-top:4px}
+    .exm .ex-gap{height:12px}
+    .exm .ex-hint{font-family:inherit;color:var(--muted);font-size:12.5px;line-height:1.6;padding:0 6px 6px;font-family:system-ui,sans-serif}
+    .exm .c-v{background:#cfe3f7;padding:0 3px;border-radius:3px}.exm .c-w{background:#ffe2ad;padding:0 3px;border-radius:3px}
+    .exm .bm{border-collapse:separate;border-spacing:0;margin:0 0 2px 6px}
+    .exm .bm th{font-size:11.5px;font-weight:600;color:var(--muted);padding:0 2px;text-align:center;width:54px}
+    .exm .bm td{width:54px;padding:0 4px;text-align:right;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;font-variant-numeric:tabular-nums;line-height:1.6;border-radius:3px}
+    .exm .bm td:first-child{border-left:2px solid #5a6866}.exm .bm td:last-child{border-right:2px solid #5a6866}
+    #lm-side .exm .ex-row{font-size:14px;line-height:1.9;padding:0 2px}#lm-side .exm .pm td{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px}
+    #lm-side .exm tr.ex-line.hl{background:#f3f7f5}
+    #expand-cell-body .ex-note{color:var(--muted)}
+    .formula i{font-style:italic}
+    .sub-h{font-size:14px;margin:18px 0 6px;color:var(--ink)}
+    .sub-h small{font-weight:500;color:var(--muted);font-size:12px;margin-left:6px}
+    .emb{border-collapse:collapse;font-size:14px;width:100%}
+    .emb th,.emb td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:center;font-variant-numeric:tabular-nums}
+    .emb th{font-size:12px;color:var(--muted);font-weight:600}
+    .emb td:first-child,.emb th:first-child{text-align:left}
+    .emb.narrow{width:auto;font-size:13px}
+    .emb.narrow th,.emb.narrow td{padding:2px 12px;white-space:nowrap}
+    .cell-row{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap;margin-top:6px}
+    .cell-row .sub-h{margin-top:4px}
+    .cell-row>div:first-child{flex:none;max-width:340px}
+    .cell-row>div:last-child{flex:1;min-width:220px}
+    .emb tr.on td{background:var(--teal);color:#fff;font-weight:700}
+    .expand{margin:8px 0 0;font-size:13.5px}
+    .expand summary{cursor:pointer;color:var(--teal);font-weight:700}
+    .expand pre{font-size:13px;line-height:1.8;margin:6px 0 0;padding:10px 12px}
+    .heat{border-collapse:collapse;font-size:14px;width:100%}
+    .heat th,.heat td{border:1px solid #fff;padding:7px 4px;text-align:center;font-variant-numeric:tabular-nums}
+    .heat thead th{background:#eef3f0;font-weight:600}
+    .heat tbody th{background:#eef3f0;text-align:left;white-space:nowrap;padding-left:8px}
+    .heat td.ans{outline:2px solid var(--red);outline-offset:-2px;font-weight:700}
+    .heat td.loss{background:#fafafa;color:var(--red);font-weight:600}
+    .heat tr.say th{color:var(--teal);background:#fff3c4}
+    .metric-row{display:flex;gap:26px;margin:6px 0 10px;flex-wrap:wrap;align-items:flex-end}
+    .metric-row div span{display:block;font-size:11px;color:var(--muted);font-weight:600}
+    .metric-row div strong{font-size:26px}
+    .metric-row .ppl strong{color:var(--red)}
+    .l-line{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;background:#f2f5f3;padding:8px 12px;margin:0 0 12px;line-height:1.8;overflow-wrap:anywhere}
+    .vocab-mini{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+    .vocab-mini span{border:1px solid var(--line);border-radius:4px;padding:2px 6px;font-size:12px;background:#fff}
+    .vocab-mini b{color:var(--teal);margin-right:3px}
+    .trained-badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:#fff8e8;color:var(--gold);font-weight:700;margin-left:8px;vertical-align:middle}
+    .steps-pre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 16px}
+    .steps-pre div{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:#fafbf9;font-size:14px;line-height:1.7}
+    .steps-pre b{display:block;color:var(--teal);font-size:14px}
+    .steps-pre code{font-size:13px}
+    .mx-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 7px;margin:0 0 10px}
+    .mx-grp{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+    .mx-line{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+    .mx-grp>*,.mx-line>*{flex-shrink:0}
+    .lm-cols{grid-template-columns:minmax(0,1.3fr) minmax(380px,1fr)}
+    #fig-lm{max-width:760px;margin:0 auto}
+    .cell-cols{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+    @media(max-width:1379px){.cell-cols{grid-template-columns:1fr}}
+    .mx-line.wide{flex-wrap:wrap;row-gap:10px}
+    .mx-wrap{text-align:center}
+    .mx-name{font-size:14px;font-weight:700;margin-bottom:1px}
+    .mx-name small{font-weight:600;color:var(--ink);font-size:12.5px;margin-left:2px}
+    .dx{color:#2a6fb0;font-weight:700}.dh{color:#b85c00;font-weight:700}
+    .mx-t{border-collapse:collapse;margin:0 auto}
+    .mx-t th{font-size:11.5px;font-weight:600;width:34px;padding:0 3px 1px;text-align:center}
+    .mx-t td{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;width:34px;padding:1px 3px;text-align:center;font-variant-numeric:tabular-nums}
+    .mx{display:inline-block;border-left:2px solid #627170;border-right:2px solid #627170;border-radius:12px/50%;padding:3px 4px}
+    .mx-foot{font-size:11.5px;color:var(--muted);margin-top:2px;min-height:15px}
+    .mx-wrap.vecin td{color:var(--teal);font-weight:700}
+    .mx-wrap.vecx td{color:#2a6fb0;font-weight:700}
+    .mx-wrap.res .mx{background:#fff8e8}.mx-wrap.res td{color:var(--gold);font-weight:700}
+    .mx-op{font-size:16px;font-weight:700;color:#627170}
+    .mx-op.mul{color:#c0392b;font-size:20px}.mx-op.plus{color:#6a3fb0;font-size:22px}
+    [data-link]{cursor:default}
+    .fig .ants{fill:transparent;stroke:#b83f58;stroke-width:2.5;stroke-dasharray:7 5;stroke-opacity:0;pointer-events:all}
+    .fig g.linked .ants{stroke-opacity:1;animation:antsvg .5s linear infinite}
+    @keyframes antsvg{to{stroke-dashoffset:-12}}
+    .mx-wrap[data-link]{padding:4px 3px}
+    .mx-all{padding:6px 6px 0;margin:0 -6px}
+    .mx-wrap.linked,.mx-all.linked{background-image:linear-gradient(90deg,#b83f58 55%,transparent 55%),linear-gradient(90deg,#b83f58 55%,transparent 55%),linear-gradient(0deg,#b83f58 55%,transparent 55%),linear-gradient(0deg,#b83f58 55%,transparent 55%);background-size:12px 2.5px,12px 2.5px,2.5px 12px,2.5px 12px;background-position:0 0,0 100%,0 0,100% 0;background-repeat:repeat-x,repeat-x,repeat-y,repeat-y;animation:antshtml .5s linear infinite}
+    @keyframes antshtml{to{background-position:12px 0,-12px 100%,0 -12px,100% 12px}}
+    .pager{display:flex;justify-content:space-between;gap:10px;margin:26px 0 40px;padding-top:16px;border-top:1px solid var(--line)}
+    .pager button{font-size:14px;padding:9px 16px}
+    .pager .primary{color:#fff}
+    @media(max-width:1100px){.two-col{grid-template-columns:1fr}.route{grid-template-columns:repeat(3,minmax(0,1fr))}.steps-pre{grid-template-columns:1fr}}
+  </style>
+  <script defer src="vendor/lucide.min.js"></script>
+  <script>window.MathJax = { startup: { typeset: false }, svg: { fontCache: "none" }, tex: { macros: { vh: "\\mathbf{h}", vx: "\\mathbf{x}", vb: "\\mathbf{b}", Wh: "\\mathbf{W_h}", Wx: "\\mathbf{W_x}", Wa: "\\mathbf{W_a}", ba: "\\mathbf{b_a}" } } };</script>
+  <script defer src="vendor/mathjax-tex-svg.js?v=3.2.2"></script>
+  <script defer src="rnn-steps-engine.js?v=20261218-g"></script>
+  <script defer src="rnn-steps-app.js?v=20261219-s"></script>
+</head>
+<body>
+<header class="app-header">
+  <div class="brand"><i data-lucide="repeat-2" aria-hidden="true"></i><div><span class="eyebrow">自然言語処理2026 · 第13・14回</span><h1>次の単語を予測する RNN 言語モデル：文の単語を1つずつ入れ、次の単語を語彙から選ぶ</h1></div></div>
+  <div class="header-right"><a class="top-link" href="index.html"><i data-lucide="home"></i>NLP TOP</a><span class="status"><span id="status-dot"></span><span id="status">準備中</span></span></div>
+</header>
+<div class="workspace">
+  <aside class="settings">
+    <h2><span class="section-no">01</span> 例文</h2>
+    <label for="preset">例文</label>
+    <select id="preset"></select>
+    <label for="text">文（3〜12語。日本語は単語の間を空白で区切る）</label>
+    <textarea id="text" rows="2" maxlength="200" spellcheck="false"></textarea>
+    <button type="button" id="apply" class="full">この文で作り直す</button>
+    <p class="field-note" id="corpus-err" style="color:var(--red);margin:4px 0 0"></p>
+    <p class="field-note">英字は小文字にし、ピリオドなどの記号も1語にする。</p>
+    <div class="vocab-mini" id="vocab-mini"></div>
+    <p class="field-note" id="corpus-note"></p>
+    <section class="training-settings" style="margin-top:14px;padding-top:16px">
+      <h2><span class="section-no">02</span> モデル</h2>
+      <p class="field-note" style="margin-top:0">RNN を作る前に、2つの次元を先に決める（どちらも自分で決める値で、学習では変わらない）。</p>
+      <label for="wdim">単語の分散表現の次元 D</label>
+      <select id="wdim"><option value="2">D ＝ 2</option><option value="3" selected>D ＝ 3（基本）</option><option value="4">D ＝ 4</option></select>
+      <label for="hidden" style="margin-top:10px">隠れ状態の次元 H</label>
+      <select id="hidden"><option value="2" selected>H ＝ 2</option><option value="4">H ＝ 4</option></select>
+      <p class="field-note">D ＝ 3・H ＝ 2 の重み $\Wx$・$\Wh$・$\vb$ と単語の分散表現は、第13回スライドと同じ説明用の値（それ以外は乱数で始める）。Affine の重みは小さな値から始める。</p>
+      <button type="button" id="reset" class="full"><i data-lucide="rotate-ccw"></i>重みを初期値に戻す</button>
+    </section>
+    <section class="training-settings">
+      <h2><span class="section-no">03</span> 学習</h2>
+      <p class="field-note" style="margin-top:0">学習すると重みが変わり、①〜④の数値がすべて変わる。まず学習前の値で①〜③を見て、④で学習する。</p>
+      <label for="rate">学習率 η <output id="rate-value">0.50</output></label>
+      <input id="rate" type="range" min="0.05" max="2" step="0.05" value="0.5">
+      <div class="training-buttons"><button id="step1" title="重みを1回更新"><i data-lucide="step-forward"></i>1回</button><button id="step100" title="重みを100回更新"><i data-lucide="fast-forward"></i>100回</button><button id="train" class="primary"><i data-lucide="play"></i>連続学習</button></div>
+      <div class="epoch"><span>重み更新</span><strong id="epoch">0</strong><span>回</span></div>
+      <div class="loss-heading"><span>パープレキシティ（下限 1）</span><strong id="ppl-side">—</strong></div>
+      <canvas id="ppl-chart" aria-label="パープレキシティの推移" role="img"></canvas>
+      <div class="chart-legend"><span>0回</span><span id="chart-end">0回</span></div>
+      <p class="field-note">文全体（全時刻）の損失の平均で、BPTT により全部の重みを更新する。連続学習は3000回で停止。</p>
+    </section>
+    <div class="scope-note"><i data-lucide="info"></i><p>1文だけで学習する実験。損失が下がっても、別の文の予測が良くなるとは限らない。</p></div>
+  </aside>
+  <main>
+    <p class="abbr-line" style="font-size:16px;line-height:1.8;color:var(--ink)"><b>このページで作るモデル：</b>ある文の単語を先頭から1つずつ入れ、そのたびに<b>次の単語</b>を予測する。予測は<b>分類</b>と同じで、語彙の7語をクラスとみなし、各語の確率を出して一番高い語を選ぶ。</p>
+    <p class="abbr-line"><b>RNN</b> は Recurrent Neural Network（リカレントニューラルネットワーク）、<b>RNNLM</b> は RNN Language Model（RNN を使った言語モデル）、<b>BPTT</b> は Backpropagation Through Time（時間方向に展開した逆伝播）の略。</p>
+    <nav class="route tabs-route" role="tablist" aria-label="学ぶ順番">
+      <button role="tab" id="tab-data" data-tab="data" aria-controls="panel-data"><span class="lesson">第13・14回</span><span class="what">⓪ 目標と学習データ</span><small>次の語の確率を出す。入力 xs と正解 ts</small></button>
+      <button role="tab" id="tab-cell" data-tab="cell" aria-controls="panel-cell"><span class="lesson">第13回</span><span class="what">① RNN レイヤ</span><small>1時刻分：前の h と今の x → 新しい h</small></button>
+      <button role="tab" id="tab-time" data-tab="time" aria-controls="panel-time"><span class="lesson">第14回</span><span class="what">② Time RNN</span><small>全時刻をつなぐ。順伝播と逆伝播</small></button>
+      <button role="tab" id="tab-lm" data-tab="lm" aria-controls="panel-lm"><span class="lesson">第13・14回</span><span class="what">③ 4つの層</span><small>Embedding → RNN → Affine → Softmax</small></button>
+      <button role="tab" id="tab-train" data-tab="train" aria-controls="panel-train"><span class="lesson">第14回</span><span class="what">④ 学習と評価</span><small>損失・パープレキシティ・say の区別</small></button>
+    </nav>
+    <h2 id="tab-title" class="tab-title"></h2>
+    <p id="tab-lead" class="tab-lead"></p>
+    <p id="tab-goal" class="goal"></p>
+    <section class="map-wrap">
+      <div class="map-head"><span class="map-title" id="map-title"></span><div class="sample-controls"><button id="prev" class="icon-button" title="前の時刻" aria-label="前の時刻"><i data-lucide="chevron-left"></i></button><span id="time-info" class="time-info"></span><button id="next" class="icon-button" title="次の時刻" aria-label="次の時刻"><i data-lucide="chevron-right"></i></button></div></div>
+      <div class="scroll"><svg id="fig-map" class="fig wide" viewBox="0 0 1110 430" role="img" aria-label="全体図：時刻 × 4つの層"></svg></div>
+      <ul class="map-legend">
+        <li><b style="color:#627170">いちばん上の棒グラフ</b>：Softmax の出力。語彙の全単語それぞれの確率（多クラス分類）。<b style="color:var(--red)">赤い棒</b>が正解の語で、学習すると伸びる。棒にマウスを乗せると語と確率が出る。</li>
+        <li><b style="color:#627170">↑ 灰色の矢印</b>：各時刻で、入力を下から上へ順に通す（入力 → Embedding → RNN → Affine → Softmax）。</li>
+        <li><b style="color:var(--teal)">→ 緑の矢印</b>：RNN の出力 h を次の時刻へ渡す。時刻0には前の時刻がないので、前の h は 0 として計算する。</li>
+        <li><b style="color:#627170">層の箱を押す</b>：③「4つの層」へ移り、その時刻・その層の計算の説明を開く。</li>
+        <li>RNN の箱は時刻の数だけ描いているが、実体は1つ（同じ重みをくり返し使う。①の最初の図）。</li>
+      </ul>
+    </section>
+
+    <section id="panel-data" role="tabpanel" aria-labelledby="tab-data" hidden>
+      <h3 class="sub-h" style="margin-top:0">目標：それまでの単語から、次の語の確率を出す<small>中のしくみは①〜③で開ける</small></h3>
+      <div class="scroll"><svg id="fig-goal" class="fig wide" viewBox="0 0 1120 250" role="img" aria-label="言語モデル：それまでの単語から次の語の確率を出す"></svg></div>
+      <p class="field-note" id="goal-note" style="font-size:13px"></p>
+      <h3 class="sub-h">学習データ：正解は「次の語」<small>文から入力 xs と正解 ts を作る</small></h3>
+      <div class="steps-pre">
+        <div><b>手順1　単語に分ける</b>英字は小文字にし、ピリオドも1語として切り出す。<br><code id="d-tokens"></code></div>
+        <div><b>手順2　単語 ID の列にする</b>各単語を、語彙の番号（単語 ID）に置き換える。これがコーパス <code>corpus</code>。<br><code id="d-corpus"></code></div>
+        <div><b>手順3　1語ずらして入力と正解を作る</b><code>xs = corpus[:-1]</code>（最後の語を除く）<br><code>ts = corpus[1:]</code>（最初の語を除く）</div>
+      </div>
+      <div class="scroll"><svg id="fig-data" class="fig wide" viewBox="0 0 1120 222" role="img" aria-label="コーパスから入力 xs と正解 ts を作る"></svg></div>
+      <div class="two-col" style="margin-top:16px">
+        <div><table class="calc" id="calc-data"></table></div>
+        <div>
+          <div class="box-note"><b>正解は、文の中の「次の語」そのもの。</b>人が正解を付ける必要はない（自己教師あり学習）。CBOW や skip-gram で、周りの語を正解にしたのと同じ考え方。</div>
+          <div class="box-note gold" id="data-shape"></div>
+          <div class="check"><b>確認：</b>文が「i say hello .」（4語）のとき、xs と ts はそれぞれ何語で、中身は何か。<details><summary>答え</summary><p>どちらも3語。xs ＝ i, say, hello。ts ＝ say, hello, .（1語ずらしただけ）。</p></details></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-cell" role="tabpanel" aria-labelledby="tab-cell" hidden>
+      <h3 class="sub-h" style="margin-top:0">RNN は1つだけ：ループを時間方向に展開する<small>右の図の箱を押すと、その時刻になる</small></h3>
+      <div class="mode-buttons"><button id="cell-prev"><i data-lucide="chevron-left"></i>1時刻戻る</button><button id="cell-next">1時刻進む<i data-lucide="chevron-right"></i></button><span class="lbl" style="margin-left:6px">左の1つの RNN が、単語を1つずつ受け取る</span></div>
+      <div class="scroll"><svg id="fig-loop" class="fig wide" viewBox="0 0 1120 422" role="img" aria-label="ループする RNN と、時間方向に展開した図"></svg></div>
+      <div class="box-note" style="margin-bottom:22px"><b>実際にあるのは左の1つだけ。</b>重み $\Wx$・$\Wh$・$\vb$ も1セットだけで、<b>どの時刻でも同じ値</b>を使う（時刻ごとに別の重みを持つわけではない）。この1つの RNN が、時刻0、時刻1、… と単語を1つずつ受け取る。<br><b>出力 h は、同じ値が2つに分かれる。</b>① 上：出力 $\vh_t$（予測に使う）。② 右：左の図では<b>自分自身に戻り</b>、次の時刻の計算で「前の h」として使う。<br>右の図は、その<b>時間の流れを横に引き伸ばして描いた</b>もの（ループの展開）。左の図の「自分自身に戻る」は、右の図では「<b>次の時刻 t＋1 の RNN へ渡す</b>」矢印になる（同じこと）。箱が時刻の数だけあるように見えるが、<b>どれも同じ1つの RNN の、別の時刻の姿</b>。時刻ごとに変わるのは、入る単語 x と、戻ってくる h だけ。</div>
+      <h3 class="sub-h">1時刻分の中身：時刻 <span id="cell-t-label"></span> を入力した場合の計算</h3>
+      <div class="two-col cell-cols">
+        <div>
+          <svg id="fig-cell" class="fig" viewBox="0 6 620 530" role="img" aria-label="1時刻分の RNN レイヤ"></svg>
+          <div class="cell-row">
+            <div>
+              <h3 class="sub-h">入力 x はどこから来るか</h3>
+              <table class="emb narrow" id="emb-cell"></table>
+              <p class="field-note" style="margin-top:4px">分散表現の表 $\mathbf{W_e}$（語彙数 × D ＝ <span class="dval">3</span> 次元）から、単語 ID の行を取り出す。$\mathbf{W_e}$ も Embedding 層の重みで、学習で変わる。</p>
+            </div>
+            <div>
+              <h3 class="sub-h">tanh のはたらき</h3>
+              <p class="formula" style="font-size:17px;margin:8px 0">$\tanh(a)=\dfrac{e^{a}-e^{-a}}{e^{a}+e^{-a}}$</p>
+              <p class="field-note">どんな値も −1〜1 の間に収める。グラフは上の図の左上（●が今の値）。</p>
+            </div>
+          </div>
+        </div>
+        <div>
+          <p class="hdim" id="cell-hdim"></p>
+          <p class="formula" id="cell-formula"></p>
+          <h3 class="sub-h" style="margin-top:6px">行列の形で見る<small><span class="dx">青</span>：入力 x の次元 D（<span class="dval">3</span>）　<span class="dh">橙</span>：隠れ状態 h の次元（H）</small></h3>
+          <div id="mat-cell"></div>
+          <table class="calc" id="calc-cell"></table>
+          <details class="expand" id="expand-cell" open><summary>掛け算の中身を見る</summary><pre id="expand-cell-body" class="exm"></pre></details>
+          <div class="box-note gold"><b>出力 h は2つに分かれる。</b>同じ値をコピーして、<b>上</b>（次の層：予測を作る）と<b>右</b>（次の時刻：記憶として引き継ぐ）へ送る。</div>
+          <div class="check" id="check-cell"><b>確認：</b><span id="check-cell-q"></span><details><summary>答え</summary><p id="check-cell-ans"></p></details></div>
+          <p class="field-note" id="cell-note"></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-time" role="tabpanel" aria-labelledby="tab-time" hidden>
+      <div class="mode-buttons"><button id="mode-fwd" aria-pressed="true"><i data-lucide="arrow-right"></i>順伝播（左から右）</button><button id="mode-bwd" class="back" aria-pressed="false"><i data-lucide="arrow-left"></i>逆伝播（右から左）</button><button id="step-back"><i data-lucide="chevron-left"></i>1ステップ戻る</button><button id="step-fwd">1ステップ進む<i data-lucide="chevron-right"></i></button></div>
+      <div class="scroll"><svg id="fig-time" class="fig wide" viewBox="0 0 1120 360" role="img" aria-label="Time RNN レイヤ"></svg></div>
+      <div class="two-col" style="margin-top:16px">
+        <div><table class="calc" id="calc-time"></table></div>
+        <div id="time-note"></div>
+      </div>
+      <div class="box-note gold"><b>損失さえ計算すれば、あとは誤差逆伝播法で学習できる。</b>各時刻の $\vh_t$ を Affine・Softmax に通して7語の確率を出し、正解の語の確率から損失 $L_t=-\log y_{\text{正解}}$ を求める。全時刻の平均が損失 $L$。<br>RNN で違うのは、<b>同じ重み $\Wh$・$\Wx$・$\vb$ を全時刻で使い回す</b>点だけ。そのため、展開した図の上で勾配を<b>右から左へ</b>流し（BPTT：Backpropagation Through Time）、各時刻で求めた勾配を足し合わせてから重みを更新する。h への勾配は、上（その時刻の損失）からの分と右（次の時刻）からの分の和になる。</div>
+    </section>
+
+    <section id="panel-lm" role="tabpanel" aria-labelledby="tab-lm" hidden>
+      <div class="mode-buttons" id="layer-buttons"><span class="lbl">下から1段ずつ見る：</span><button data-layer="1">1　Embedding</button><button data-layer="2">2　RNN</button><button data-layer="3">3　Affine</button><button data-layer="4">4　Softmax</button></div>
+      <div class="two-col lm-cols">
+        <div><svg id="fig-lm" class="fig" viewBox="0 0 780 790" role="img" aria-label="RNNLM の4つの層"></svg></div>
+        <div id="lm-side"></div>
+      </div>
+    </section>
+
+    <section id="panel-train" role="tabpanel" aria-labelledby="tab-train" hidden>
+      <div class="metric-row"><div><span>重み更新</span><strong id="epoch2">0</strong></div><div><span>損失の平均 $L$（全時刻）</span><strong id="loss-main">—</strong></div><div class="ppl"><span>パープレキシティ ＝ $e^{L}$</span><strong id="ppl-main">—</strong></div><div><span>学習前のパープレキシティ</span><strong id="ppl-0" style="color:var(--muted)">—</strong></div></div>
+      <p class="l-line" id="l-line"></p>
+      <div class="mode-buttons"><button id="step1b"><i data-lucide="step-forward"></i>1回更新</button><button id="step100b"><i data-lucide="fast-forward"></i>100回更新</button><button id="trainb" class="primary" style="color:#fff"><i data-lucide="play"></i>連続学習</button><button id="resetb"><i data-lucide="rotate-ccw"></i>初期値に戻す</button></div>
+      <div class="scroll"><table class="heat" id="heat"></table></div>
+      <div id="train-note"></div>
+    </section>
+
+    <nav class="pager"><button id="pg-prev"></button><button id="pg-next" class="primary"></button></nav>
+  </main>
+</div>
+</body>
+</html>
