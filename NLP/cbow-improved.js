@@ -118,8 +118,9 @@
     $("sampling-loss").innerHTML = `L = 正例の損失 ＋ 負例${state.k}語の損失 = <b>${fmt(ns.loss)}</b>`;
     const fullCost = v * state.h, sampledCost = (state.k + 1) * state.h;
     $("output-cost").innerHTML = `この1例の出力内積：通常は <b>V × H = ${fullCost}</b> 回の積和、改良は <b>(K + 1) × H = ${sampledCost}</b> 回。${state.k + 1 === v ? "K+1がVと同じなので、この小さな例では内積の計算対象は減らない。" : `${v}語すべてではなく${state.k + 1}語を計算する。`}<br>大語彙の例：V = 1,000,000、H = 100、K = 5なら、100,000,000回 → 600回（内積部分のみ）。重みの保存量は減らない。`;
-    const targetMass = state.data.distribution[s.target];
-    $("sampling-distribution").innerHTML = table(["語", "出現回数", "回数^0.75", "元の抽出確率", "正解除外後"], state.data.words.map((_, id) => row([word(id), state.data.counts[id], fmt(state.data.counts[id] ** 0.75), fmt(state.data.distribution[id]), id === s.target ? "0（除外）" : fmt(state.data.distribution[id] / (1 - targetMass))])));
+    const targetMass = state.data.distribution[s.target], total = state.data.corpus.length, share = id => state.data.counts[id] / total;
+    $("sampling-example").innerHTML = `例：<span class="negative">${word(neg[0])}</span> は P = ${state.data.counts[neg[0]]}/${total} = ${fmt(share(neg[0]))} → P′ = <b>${fmt(state.data.distribution[neg[0]])}</b>。実際の抽選では正解の <span class="positive">${word(s.target)}</span> を除き、残りの合計が1になるように割り直す（1語目は ${fmt(state.data.distribution[neg[0]] / (1 - targetMass))}）。`;
+    $("sampling-distribution").innerHTML = table(["語", "出現回数", "P(w)", "P(w)<sup>0.75</sup>", "P′(w)", "正解除外後"], state.data.words.map((_, id) => row([word(id), state.data.counts[id], fmt(share(id)), fmt(share(id) ** 0.75), fmt(state.data.distribution[id]), id === s.target ? "0（除外）" : fmt(state.data.distribution[id] / (1 - targetMass))])));
   }
   function chart(id, key, color) {
     const canvas = $(id), ratio = window.devicePixelRatio || 1;
