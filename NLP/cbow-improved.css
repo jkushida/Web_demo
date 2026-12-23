@@ -11,3 +11,10 @@ aside h2{margin-bottom:6px}aside label{margin-top:6px}textarea{min-height:78px}a
 @media(max-width:780px){header{align-items:flex-start;flex-direction:column;gap:10px}h1{font-size:24px}.workspace{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:15px}.training{margin:0;padding:0;border:0}.metrics{margin:0}.explanation-link{align-self:start}main{padding:15px}.tabs button{font-size:14px}.sample-strip{align-items:flex-start}.sample-strip strong{font-size:18px}.comparison{gap:15px}th,td{font-size:13px}.explain-grid{grid-template-columns:1fr}}
 @media(max-width:540px){aside{grid-template-columns:1fr}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.comparison{grid-template-columns:1fr}.comparison>section+section{border-left:0;border-top:1px solid var(--line);padding:14px 0 0}.view-controls{grid-template-columns:1fr 1fr;gap:8px}.view-controls label:last-child{grid-column:1/-1}.sample-strip{flex-wrap:wrap}.sample-controls{margin-left:auto}.explanation{padding:25px 17px}.bar-track{width:70px}.tabs button{padding:9px 10px}h2{font-size:20px}}
 @media(max-width:780px){.mobile-settings{display:inline-flex}aside[data-open=false]{display:none}header nav{align-items:center}}
+/* 広い画面でも表と本文を横に引き伸ばさない。表は中身の幅に合わせ、W_inは教科書の図4-3の形で描く。 */
+main>*{max-width:1080px}table{width:auto}th,td{padding:4px 12px}
+.section-heading{justify-content:flex-start;gap:16px}
+#matmul-figure svg{display:block;width:auto;height:auto;font-variant-numeric:tabular-nums}
+.calc{margin:0;padding:0;list-style:none;font-size:15px}.calc li{padding:2px 0}.calc code{font-size:15px}
+@media(min-width:1600px){main{padding:14px 26px}}
+@media(max-width:780px){th,td{padding:4px 8px}}

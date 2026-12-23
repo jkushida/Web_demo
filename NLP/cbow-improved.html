@@ -34,10 +34,12 @@
       <nav class="tabs" role="tablist" aria-label="改良の段階"><button id="tab-embedding" role="tab" aria-controls="panel-embedding" aria-selected="true" data-tab="embedding">1. Embedding</button><button id="tab-sampling" role="tab" aria-controls="panel-sampling" aria-selected="false" data-tab="sampling">2. Negative Sampling</button><button id="tab-training" role="tab" aria-controls="panel-training" aria-selected="false" data-tab="training">3. 学習と更新</button><button id="tab-vectors" role="tab" aria-controls="panel-vectors" aria-selected="false" data-tab="vectors">4. 単語ベクトルの評価</button></nav>
       <section class="sample-strip"><div><small>同じ学習例を比較</small><strong id="sample-equation"></strong></div><div class="sample-controls"><button id="previous" class="icon" title="前の学習例" aria-label="前の学習例"><i data-lucide="chevron-left"></i></button><select id="sample" aria-label="学習例を選択"></select><button id="next" class="icon" title="次の学習例" aria-label="次の学習例"><i data-lucide="chevron-right"></i></button></div></section>
       <section id="panel-embedding" role="tabpanel" aria-labelledby="tab-embedding">
-        <h2>入力の改良：one-hotを作らず、IDで行を取り出す</h2><p class="lead">同じ W_in を使えば、どちらも同じベクトル h になる。</p>
-        <div class="comparison"><section><h3><span class="method ordinary">通常</span> one-hot × W_in</h3><div id="onehot"></div><p>長さVの入力を2本作り、共有する W_in と掛ける。</p><code>h = (x_left @ W_in + x_right @ W_in) / 2</code></section><section><h3><span class="method improved">改良</span> Embedding（行の参照）</h3><div id="lookup"></div><p>単語IDを添字として、必要な2行だけを取り出す。</p><code>h = (W_in[left] + W_in[right]) / 2</code></section></div>
-        <div class="section-heading"><h3>共有する入力重み W_in</h3><span class="note">青＝左の語 ／ 紫＝右の語</span></div><div id="embedding-matrix" class="table-scroll"></div>
-        <div id="hidden-equality" class="result-line"></div><div id="input-cost" class="notice"></div>
+        <h2>入力の改良：one-hotを作らず、IDで行を取り出す</h2><p class="lead">one-hotベクトル c と W_in の行列積は、1が立つ位置の行をそのまま取り出す計算になる。</p>
+        <div id="matmul-figure" class="table-scroll"></div>
+        <p class="note">教科書の図4-3の形を、この例の語と値で描いた図。図4-3はコンテキスト1語分、ここは左右の2語分なので、取り出した2行を平均して h にする。</p>
+        <div class="comparison"><section><h3><span class="method ordinary">通常</span> MatMul：one-hotと行列積</h3><div id="matmul-code"></div></section><section><h3><span class="method improved">改良</span> Embedding：IDで行を取り出す</h3><div id="embedding-code"></div></section></div>
+        <div id="hidden-equality" class="notice"></div>
+        <details id="matrix-details" hidden><summary>W_in のすべての値を見る</summary><div id="embedding-matrix" class="table-scroll"></div></details>
       </section>
       <section id="panel-sampling" role="tabpanel" aria-labelledby="tab-sampling" hidden>
         <h2>出力の改良：全語彙ではなく、正例1語と負例K語を計算</h2><p class="lead">同じ初期重みで比較。学習後は目的関数が違うため、重みも別々に変わる。</p>

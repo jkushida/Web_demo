@@ -46,18 +46,72 @@
       $("error").textContent = e.message; $("error").hidden = false;
     }
   }
+  // 教科書の図4-3（c × W_in = h）を、左右2語分に広げて描く。長い軸は図4-3と同じく「…」で省く。
+  const MAX_ROWS = 9, MAX_COLS = 5;
+  function shown(n, limit, keep) {
+    if (n <= limit) return Array.from({ length: n }, (_, i) => i);
+    const ids = [...new Set([0, 1, ...keep, n - 1])].sort((a, b) => a - b);
+    return ids.flatMap((id, i) => i && id - ids[i - 1] > 1 ? [null, id] : [id]);
+  }
+  function matmulFigure(contexts, input, hidden) {
+    const v = input.length, h = hidden.length, ink = "#203034", muted = "#617477", colors = ["#2268b5", "#8141a6"], fills = ["#e7f1fc", "#f3eaf8"];
+    const rows = shown(v, MAX_ROWS, contexts), cols = shown(h, MAX_COLS, [2]);
+    const hots = contexts.map(id => shown(v, MAX_ROWS, [id]));
+    const slot = 16, cell = 64, line = 28, top = 14;
+    const hotWidth = Math.max(...hots.map(x => x.length)) * slot, width = cols.length * cell;
+    const cx = 12, labelRight = cx + hotWidth + 118, mx = labelRight + 14, hx = mx + width + 64;
+    const height = Math.max(rows.length * line, 200), my = top + (height - rows.length * line) / 2;
+    const rowY = id => my + (rows.indexOf(id) + 0.5) * line;
+    const hy = [top + 38, top + 104, top + 178], cy = [top + height / 2 - 28, top + height / 2 + 44], base = top + height + 30;
+    const text = (x, y, value, o = {}) => `<text x="${x}" y="${y + 5}" font-size="${o.size || 14}" text-anchor="${o.anchor || "middle"}" fill="${o.fill || ink}" font-weight="${o.bold ? 700 : 400}">${value}</text>`;
+    const bracket = (x, y, w, tall) => `<path d="M${x + 6} ${y}H${x}V${y + tall}H${x + 6}M${x + w - 6} ${y}H${x + w}V${y + tall}H${x + w - 6}" fill="none" stroke="${muted}" stroke-width="1.5"/>`;
+    const values = (x, y, data, o) => cols.map((j, n) => j === null ? text(x + (n + 0.5) * cell, y, "…", o) : text(x + (n + 1) * cell - 6, y, fmt(data[j]), { ...o, anchor: "end" })).join("");
+    const short = id => { const chars = [...state.data.words[id]]; return escape(chars.length > 9 ? `${chars.slice(0, 8).join("")}…` : chars.join("")); };
+    const win = 'W<tspan font-size="12" dy="4">in</tspan>';
+    let svg = "";
+    contexts.forEach((id, n) => {
+      const y = cy[n], w = hots[n].length * slot;
+      svg += text(cx, y - 26, `c${"₀₁"[n]}：${short(id)}`, { anchor: "start", fill: colors[n], bold: true }) + bracket(cx - 5, y - 13, w + 10, 26);
+      hots[n].forEach((k, i) => {
+        if (k === id) svg += `<rect x="${cx + i * slot}" y="${y - 10}" width="${slot}" height="20" fill="${fills[n]}"/>`;
+        svg += text(cx + (i + 0.5) * slot, y, k === null ? "…" : Number(k === id), k === id ? { fill: colors[n], bold: true } : { fill: muted });
+      });
+    });
+    const same = contexts[0] === contexts[1];
+    contexts.forEach((id, n) => {
+      // 左右が同じ語なら同じ行を2回使うので、枠と線を少しずらして2本とも見せる。
+      const inset = same ? n * 3 : 0, y = rowY(id), from = y + (same ? (n ? 5 : -5) : 0), turn = mx + width + (n ? 32 : 18);
+      svg += `<rect x="${mx + 2 + inset}" y="${y - 12 + inset}" width="${width - 4 - 2 * inset}" height="${24 - 2 * inset}" fill="${same && n ? "none" : fills[n]}" stroke="${colors[n]}" stroke-width="1.5"/>`;
+      svg += `<path d="M${mx + width - 2 - inset} ${from}H${turn}V${hy[n]}H${hx - 14}" fill="none" stroke="${colors[n]}" stroke-width="1.8"/><path d="M${hx - 8} ${hy[n]}l-9 -5v10z" fill="${colors[n]}"/>`;
+    });
+    rows.forEach((id, i) => {
+      const y = my + (i + 0.5) * line, n = contexts.indexOf(id), color = n < 0 ? {} : { fill: colors[n], bold: true };
+      if (id === null) { svg += text(mx + width / 2, y, "⋮"); return; }
+      svg += text(labelRight, y, `${short(id)} (${id})`, { anchor: "end", ...color }) + values(mx, y, input[id], color);
+    });
+    svg += bracket(mx - 5, my - 2, width + 10, rows.length * line + 4);
+    contexts.forEach((id, n) => {
+      svg += text(hx, hy[n] - 25, `h${"₀₁"[n]}：${short(id)} の行`, { anchor: "start", fill: colors[n], bold: true }) + bracket(hx - 5, hy[n] - 13, width + 10, 26) + values(hx, hy[n], input[id], { fill: colors[n], bold: true });
+    });
+    svg += `<rect x="${hx - 5}" y="${hy[2] - 13}" width="${width + 10}" height="26" fill="#e8f3f1"/>` + text(hx, hy[2] - 27, "h ＝ (h₀ ＋ h₁) / 2", { anchor: "start", fill: "#087e78", bold: true }) + bracket(hx - 5, hy[2] - 13, width + 10, 26) + values(hx, hy[2], hidden, { fill: "#087e78", bold: true });
+    const name = (x, label, shape) => text(x, base, label, { size: 18, bold: true }) + text(x, base + 23, shape, { fill: muted });
+    svg += name(cx + hotWidth / 2, "c₀, c₁", `各 (1 × ${v})`) + text((cx + hotWidth + mx) / 2, base, "×", { size: 18, bold: true }) + name(mx + width / 2, win, `(${v} × ${h})`) + text(mx + width + 30, base, "＝", { size: 18, bold: true }) + name(hx + width / 2, "h₀, h₁", `各 (1 × ${h})`);
+    const W = hx + width + 10, T = base + 36;
+    return `<svg role="img" aria-label="one-hotベクトルとW_inの積で、${word(contexts[0])}と${word(contexts[1])}の行が取り出され、平均がhになる図" viewBox="0 0 ${W} ${T}" style="width:${W}px;height:${T}px">${svg}</svg>`;
+  }
   function renderEmbedding() {
     const sample = state.data.samples[sampleIndex], [left, right] = sample.contexts;
     const v = state.data.words.length, h = state.h;
     const onehots = sample.contexts.map(id => Array.from({ length: v }, (_, i) => Number(id === i)));
-    $("onehot").innerHTML = sample.contexts.map((id, n) => `<div class="onehot"><b class="${n ? "right" : "left"}">${word(id)}</b>${onehots[n].map(x => `<span class="${x ? `on ${n ? "right" : ""}` : ""}">${x}</span>`).join("")}</div>`).join("");
-    $("lookup").innerHTML = sample.contexts.map((id, n) => `<div class="lookup-row"><b class="${n ? "right" : "left"}">${word(id)}：W_in[${id}]</b>${vector(state.ns.input[id])}</div>`).join("");
     $("embedding-matrix").innerHTML = table(["語（ID）", ...Array.from({ length: h }, (_, i) => `成分${i + 1}`)], state.ns.input.map((values, id) => `<tr class="${id === left ? "left-row" : ""} ${id === right ? "right-row" : ""}"><th scope="row">${word(id)} (${id})</th>${values.map(x => `<td>${fmt(x)}</td>`).join("")}</tr>`));
     const dense = Array.from({ length: h }, (_, j) => onehots.reduce((sum, x) => sum + x.reduce((value, hot, id) => value + hot * state.ns.input[id][j], 0), 0) / 2);
     const lookup = C.hidden(state.ns, sample.contexts);
     const difference = Math.max(...dense.map((x, j) => Math.abs(x - lookup[j])));
-    $("hidden-equality").innerHTML = `行列積のh ＝ 行参照のh ${vector(lookup)} <span class="positive">最大差 ${difference.toExponential(1)}</span>`;
-    $("input-cost").innerHTML = `この例の入力計算：通常の密な積は <b>2 × V × H = ${2 * v * h}</b> 回の乗算、Embeddingは <b>2 × H = ${2 * h}</b> 個の値を参照。その後の平均は共通。<br>ここは同じ重みで計算方法だけを比較するため、両側とも改良モデルの現在のW_inを使う。`;
+    $("matmul-figure").innerHTML = matmulFigure(sample.contexts, state.ns.input, lookup);
+    $("matmul-code").innerHTML = `<ul class="calc"><li><code>h₀ = c₀ W_in</code>，<code>h₁ = c₁ W_in</code></li><li>長さ${v}のone-hotを2本作り、W_in の全${v}行と掛ける。</li><li>掛け算 2 × V × H ＝ <b>${2 * v * h}回</b></li></ul>`;
+    $("embedding-code").innerHTML = `<ul class="calc"><li><code class="left">h₀ = W_in[${left}]</code>，<code class="right">h₁ = W_in[${right}]</code></li><li>one-hotは作らず、単語IDの行だけを読む。</li><li>掛け算 <b>0回</b>（読み出す値は 2 × H ＝ ${2 * h}個）</li></ul>`;
+    $("hidden-equality").innerHTML = `どちらの方法でも h は同じ値になる（この例での差の最大値：<b>${difference.toExponential(1)}</b>）。平均 h = (h₀ + h₁) / 2 の計算は共通。`;
+    $("matrix-details").hidden = v <= MAX_ROWS && h <= MAX_COLS;
   }
   function renderSampling() {
     const s = state.data.samples[sampleIndex], full = C.forward(state.full, s);
