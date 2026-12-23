@@ -381,9 +381,9 @@
     s += txt(360, 64, "上：次の層へ（予測を作る）", { size: 19, fill: "#8c6511", bold: true });
     s += arrow(418, 180, 604, 180, "gold", 3);
     s += txt(511, 166, "右：次の時刻へ", { size: 19, fill: "#8c6511", bold: true });
-    // 左上：tanh のグラフ（箱の中の tanh が、和をどう変えるか）
+    // 左下：tanh のグラフ（箱の中の tanh が、和をどう変えるか）
     {
-      const ox = 34, oy = 44, gw = 196, gh = 78, mx = ox + gw / 2, my = oy + gh / 2, kx = gw / 2 / 3, ky = gh / 2 - 8;
+      const ox = 34, oy = 411, gw = 196, gh = 78, mx = ox + gw / 2, my = oy + gh / 2, kx = gw / 2 / 3, ky = gh / 2 - 8;
       const gx = (v) => mx + Math.max(-3, Math.min(3, v)) * kx, gy = (v) => my - v * ky;
       let g = `<rect x="${ox - 10}" y="${oy - 26}" width="${gw + 20}" height="${gh + 48}" rx="8" fill="#fff" stroke="#d7e0dc"/>`;
       g += texS(ox - 2, oy - 8, "\\tanh", { anchor: "start", size: 14 }) + txt(ox + 36, oy - 8, "：どんな値も −1〜1 に収める", { anchor: "start", size: 11.5, fill: "#627170" });

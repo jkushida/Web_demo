@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LSTM を組み立てる | 自然言語処理2026</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=20261209-b">
+<style>
+  .wrap{max-width:1320px;margin:0;padding:18px 28px 0;background:#fff;min-height:calc(100vh - 64px);min-width:0}
+  .sb-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}.sb-btns button{white-space:nowrap;min-width:0}.sb-btns #sb-go{grid-column:1/-1;color:#fff}
+  .vocab-mini{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.vocab-mini span{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:1px 6px;background:#fff}.vocab-mini b{color:var(--teal);margin-right:4px}
+  .abbr-line{font-size:13px;color:var(--muted);margin:0 0 14px;line-height:1.7}
+  .abbr-line b{color:var(--ink)}
+  .route{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;margin:0 0 18px}
+  .route button{display:block;text-align:left;border:1px solid var(--line);border-radius:6px;background:#fafbf9;padding:9px 11px;min-height:0}
+  .route button .lesson{display:block;font-size:11px;color:var(--muted);font-weight:600}
+  .route button .what{display:block;font-size:15px;margin:3px 0 2px}
+  .route button small{display:block;font-size:11.5px;color:var(--muted);font-weight:500;line-height:1.5}
+  .route button[aria-current=true]{border-color:var(--teal);background:var(--teal-light);box-shadow:inset 0 -3px 0 var(--teal)}
+  .route button[aria-current=true] .what{color:var(--teal)}
+  .route button.visited .lesson::after{content:" ✓";color:var(--teal)}
+  .tab-title{font-size:20px;margin:16px 0 6px}
+  .tab-lead{font-size:15px;margin:0 0 6px;line-height:1.8}
+  .goal{font-size:15px;margin:0 0 14px;padding:8px 12px;background:#fff8e8;border-radius:5px;line-height:1.7}
+  .goal b{color:var(--gold)}
+  .two-col{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:start}
+  .fig{width:100%;height:auto;display:block;background:#fbfcfb;border:1px solid var(--line);border-radius:6px}
+  .fig text{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif}
+  .fig .v{font-family:"Times New Roman",Times,serif;font-style:italic;font-size:40px}
+  .fig .s{font-size:27px}
+  .fig .ln{stroke:#4d5b59;stroke-width:2.5;fill:none}.fig .ln.cc{stroke:#b07d12;stroke-width:3.4}.cC{color:#b07d12}.mxrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 6px;margin:8px 0}.mx{display:inline-flex;flex-direction:column;align-items:center}.mx .nm{font-size:16px;font-weight:700}.mx .shp{font-weight:400;font-size:14px;color:#627170}.mx .cl{display:flex}.mx .cl span{width:54px;text-align:center;font-size:13px;color:#627170}.mx table{border-collapse:separate;border-left:2px solid #4d5b59;border-right:2px solid #4d5b59;border-radius:12px;padding:2px 0}.mx td{width:54px;text-align:center;font-size:15px;font-variant-numeric:tabular-nums;padding:1px 0}.mx .cap{font-size:13px;color:#627170;text-align:center;line-height:1.4;margin-top:2px}.mxrow .op{font-size:24px;font-weight:700;color:#6f4aa8}.mxrow .arr{font-size:18px;color:#4d5b59}.stage-lbl{font-size:22px;color:#4d5b59;margin:0 0 6px}.rg{color:#b5177e;font-weight:700;white-space:nowrap}
+  .fig .old{opacity:.5}
+  .fig .halo{paint-order:stroke;stroke:#fbfcfb;stroke-width:5px;stroke-linejoin:round}
+  .newtag{font-size:14px;font-weight:700}
+  .formula{font-size:20px;margin:4px 0 10px;line-height:1.9;font-family:"Times New Roman",Times,serif}
+  .formula .lbl{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;font-size:13px;color:var(--muted);margin-left:10px;font-style:normal}
+  .formula i{font-style:italic}
+  .cF{color:#c8243c}.cI{color:#2a5bd7}.cG{color:#1d8a4a}.cO{color:#c76a00}
+  .box-note{border-left:4px solid var(--teal);background:var(--teal-light);padding:10px 14px;font-size:15px;line-height:1.8;margin:14px 0}
+  .box-note.red{border-color:var(--red);background:var(--red-light)}
+  .box-note.gold{border-color:#c98a12;background:#fff8e8}
+  .sub-h{font-size:15px;margin:18px 0 6px}
+  .sub-h small{font-weight:500;color:var(--muted);font-size:12.5px;margin-left:6px}
+  .vt{border-collapse:collapse;width:100%;font-size:15px}
+  .vt th,.vt td{border-bottom:1px solid var(--line);padding:6px 6px;text-align:center;vertical-align:middle}
+  .vt th{font-size:12.5px;color:var(--muted);font-weight:600}
+  .vt td.name{text-align:left;white-space:nowrap;font-family:"Times New Roman",Times,serif;font-size:18px}
+  .vt td.name small{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;font-size:12px;color:var(--muted);margin-left:4px;font-style:normal}
+  .vt td.cell{width:24%}
+  .num{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:14.5px}
+  .bar{position:relative;height:9px;background:#eef2ef;border-radius:2px;margin-top:3px}
+  .bar .mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#9aa8a4}
+  .bar .fill{position:absolute;top:0;bottom:0;border-radius:2px}
+  .vt tr.res td{background:#fff8e8}.vt tr.res td.name{color:var(--gold);font-weight:700}
+  .vt tr.outh td{background:var(--teal-light)}
+  .vt input[type=range]{width:100%;margin:2px 0 0}
+  .vt tr.gate.f input{accent-color:#c8243c}.vt tr.gate.i input{accent-color:#2a5bd7}.vt tr.gate.o input{accent-color:#c76a00}
+  .note-sm{font-size:15px;color:var(--muted);line-height:1.7;margin:6px 0 0}
+  .gt{border-collapse:collapse;width:100%;font-size:15px;margin:6px 0}
+  .gt th,.gt td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;line-height:1.6}.gt td:nth-child(-n+2){white-space:nowrap}
+  .gt th{font-size:12.5px;color:var(--muted);font-weight:600}
+  .check{border:2px dashed #c98a12;border-radius:6px;padding:10px 14px;margin:16px 0;font-size:15px;line-height:1.8;background:#fffdf6}
+  .check>b{color:var(--gold)}
+  .check summary{cursor:pointer;color:var(--teal);font-weight:700;font-size:14px}
+  .check details p{margin:6px 0 0}
+  .pager{display:flex;justify-content:space-between;gap:10px;margin:26px 0 40px;padding-top:16px;border-top:1px solid var(--line)}
+  .pager button{font-size:14px;padding:9px 16px}
+  .warnline{color:var(--red);font-weight:700}
+
+  .tr-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
+  .tr-bar select{width:auto;min-width:220px}
+  .tr-bar .ep{font-size:14px;color:var(--muted);margin-left:6px}.tr-bar .ep b{font-size:22px;color:var(--ink);margin-left:4px}
+  .metric{display:flex;gap:28px;margin:4px 0 8px;flex-wrap:wrap}
+  .metric span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+  .metric strong{font-size:26px}
+  .metric .lm strong{color:#6f4aa8}.metric .rm strong{color:#5f6f6c}
+  #ppl{width:100%;height:200px;display:block;border:1px solid var(--line);border-radius:6px;background:#fbfcfb}
+  .heat{border-collapse:collapse;font-size:14px;width:100%}
+  .heat th,.heat td{border:1px solid #fff;padding:7px 4px;text-align:center;font-variant-numeric:tabular-nums}
+  .heat thead th{background:#eef3f0;font-weight:600}
+  .heat tbody th{background:#eef3f0;text-align:left;white-space:nowrap;padding-left:8px}
+  .heat td.ans{outline:2px solid var(--red);outline-offset:-2px;font-weight:700}
+  .heat td.loss{background:#fafafa;color:var(--red);font-weight:600}
+  .heat tr.say th{color:var(--teal);background:#fff3c4}
+  .scroll{overflow-x:auto}
+  .metric-row{display:flex;gap:24px;margin:6px 0 10px;flex-wrap:wrap;align-items:flex-end}
+  .metric-row div span{display:block;font-size:11px;color:var(--muted);font-weight:600}
+  .metric-row div strong{font-size:26px}
+  .metric-row .lm strong{color:#6f4aa8}.metric-row .rm strong{color:#5f6f6c}
+  .l-line{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;background:#f2f5f3;padding:8px 12px;margin:0 0 12px;line-height:1.8;overflow-wrap:anywhere}
+  .mode-buttons{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap;align-items:center}
+  .mode-buttons .lbl{font-size:13px;color:var(--muted);font-weight:600;margin-right:4px}
+  .mode-buttons button[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}
+  .trained-badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:#fff8e8;color:var(--gold);font-weight:700;margin-left:8px;vertical-align:middle}
+  .trained-badge:empty{display:none}
+  .gt2 tr th:first-child{text-align:left}
+  .two-eq{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+  @media(max-width:900px){.two-eq{grid-template-columns:1fr}}
+  .grbar{display:flex;flex-wrap:wrap;gap:8px 22px;margin:4px 0 10px}
+  .grs{display:flex;align-items:center;gap:8px;font-size:14px}
+  .grs span{min-width:10.5em;color:var(--ink)}
+  .grs input{width:170px}
+  .grs output{font-variant-numeric:tabular-nums;font-weight:700;min-width:2.6em}
+  .hv{cursor:pointer;border-radius:4px;padding:0 1px}
+  .hv:hover{outline:2px dashed #d1495b;outline-offset:2px;background:#fde8eb}
+  .actg{max-width:560px;margin:6px 0 10px;border:1px solid #d7e0dc;border-radius:8px;background:#fff}
+  .lead-ul{margin:4px 0 0;padding-left:1.3em}.lead-ul li{margin:2px 0}
+  .hlbox{fill:none;stroke:#d1495b;stroke-width:3;stroke-dasharray:9 6;animation:hlmarch .7s linear infinite;pointer-events:none}
+  @keyframes hlmarch{to{stroke-dashoffset:-15}}
+  .cellfig{}
+  .cellbody{min-width:0}
+  .route{display:flex !important;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+  .route button{padding:6px 10px !important;white-space:nowrap;flex:1 1 auto}
+  .route button .lesson{display:inline !important;font-size:13px !important;margin-right:3px}
+  .route button .what{display:inline !important;font-size:14px !important;margin:0 !important}
+  .route button small{display:none !important}
+  .gt2{border-collapse:collapse;width:100%;font-size:14.5px}
+  .gt2 th,.gt2 td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:center}
+  .gt2 th{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}.gt2 td{white-space:nowrap}
+  .gt2 td.w{font-weight:700}
+  .hc{display:inline-block;width:14px;height:18px;margin:0 1px;border-radius:3px;vertical-align:middle}
+  .gt2 td.ok{color:var(--teal);font-weight:700}.gt2 td.ng{color:var(--red);font-weight:700}
+  @media(max-width:1100px){.two-col{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="app-header">
+  <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg><div><span class="eyebrow">自然言語処理2026 · 第15回</span><h1>LSTM を組み立てる：RNN に記憶セルとゲートを1つずつ足す</h1></div></div>
+  <div class="header-right"><a class="top-link" href="index.html">NLP TOP</a></div>
+</header>
+<div class="workspace">
+<aside class="settings">
+  <h2><span class="section-no">01</span> 例文</h2>
+  <label for="sb-preset">例文</label>
+  <select id="sb-preset"></select>
+  <p class="field-note">RNN 段階学習と同じ例文。英字は小文字にし、ピリオドなどの記号も1語にする。</p>
+  <div class="vocab-mini" id="sb-vocab"></div>
+  <p class="field-note" id="sb-corpus"></p>
+  <section class="training-settings" style="margin-top:14px;padding-top:16px">
+    <h2><span class="section-no">02</span> モデル</h2>
+    <p class="field-note" style="margin-top:0">LSTM を作る前に、2つの次元を先に決める（どちらも自分で決める値で、学習では変わらない）。</p>
+    <label for="sb-d">単語の分散表現の次元 D</label>
+    <select id="sb-d"><option value="2">D ＝ 2</option><option value="3" selected>D ＝ 3（基本）</option><option value="4">D ＝ 4</option></select>
+    <label for="sb-h" style="margin-top:10px">隠れ状態の次元 H（記憶セル c も H 個）</label>
+    <select id="sb-h"><option value="2" selected>H ＝ 2（基本）</option><option value="4">H ＝ 4</option></select>
+    <p class="field-note">②〜⑥の表は、この H 個の要素で計算する（値は説明用の例）。⓪と⑧の LSTM・RNN は、この D・H で乱数の重みから学習する。</p>
+    <button type="button" id="sb-reset" class="full">重みを初期値に戻す</button>
+  </section>
+  <section class="training-settings">
+    <h2><span class="section-no">03</span> 学習</h2>
+    <p class="field-note" style="margin-top:0">LSTM と RNN を同時に学習する。結果は⓪と⑧で見る。</p>
+    <label for="sb-rate">学習率 η <output id="sb-rate-v">0.50</output></label>
+    <input id="sb-rate" type="range" min="0.05" max="2" step="0.05" value="0.5" style="width:100%;accent-color:var(--teal);margin:8px 0 14px">
+    <div class="training-buttons sb-btns"><button type="button" id="sb-s1">1回</button><button type="button" id="sb-s100">100回</button><button type="button" id="sb-go" class="primary">連続学習</button></div>
+    <div class="epoch"><span>重み更新</span><strong id="sb-ep">0</strong><span>回</span></div>
+    <div class="loss-heading"><span>パープレキシティ LSTM ／ RNN</span><strong id="sb-ppl" style="color:#5f6f6c">—</strong></div>
+    <p class="field-note">文全体の損失の平均で、BPTT により全部の重みを更新する。勾配の長さが 1 を超えたら 1 に縮める（勾配クリッピング）。連続学習は3000回で停止。</p>
+  </section>
+</aside>
+<div class="wrap">
+  <p class="abbr-line"><b>LSTM</b> は Long Short-Term Memory（長短期記憶）の略。<b>ゲート付き RNN</b> の代表的なモデル。<b>記憶セル c</b> は値を次の時刻へ持ち越す記憶の入れ物。ここでは、1時刻分の LSTM レイヤを、入出力 → 記憶セル → output・forget・新しい情報・input の順に、部品を1つずつ足して組み立てる。</p>
+  <nav class="route" id="route"></nav>
+  <section id="view"></section>
+  <div class="pager"><button type="button" id="prev">← 前へ</button><button type="button" id="next" class="primary">次へ →</button></div>
+</div>
+</div>
+<script>
+/* LSTM 段階学習：学習用エンジン（DOM を使わない）。
+   RNN 段階学習と同じ例文・同じ語彙で、Embedding → LSTM（または RNN）→ Affine → Softmax の言語モデルを SGD で学習する。
+   LSTM の式は教科書 common/time_layers.py の LSTM と同じ（重みは f・g・i・o の順に並べる）。 */
+(function (root) {
+  "use strict";
+  const zeros = (n) => new Array(n).fill(0);
+  const zeros2 = (r, c) => Array.from({ length: r }, () => zeros(c));
+  const vecMat = (v, M) => { const out = zeros(M[0].length); for (let i = 0; i < v.length; i++) { const vi = v[i], r = M[i]; for (let j = 0; j < out.length; j++) out[j] += vi * r[j]; } return out; };
+  const matVecT = (M, v) => M.map((row) => { let s = 0; for (let j = 0; j < v.length; j++) s += row[j] * v[j]; return s; });
+  const sig = (x) => 1 / (1 + Math.exp(-x));
+  function mulberry32(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function randn(rand) { let u = 0, v = 0; while (u === 0) u = rand(); while (v === 0) v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function softmax(s) { const m = Math.max(...s); const e = s.map((v) => Math.exp(v - m)); const z = e.reduce((a, b) => a + b, 0); return e.map((v) => v / z); }
+  function tokenize(text) { return text.toLowerCase().replace(/([.,!?。、！？])/g, " $1 ").split(/\s+/).filter(Boolean); }
+  function makeCorpus(text) { const ids = {}, words = []; const corpus = tokenize(text).map((w) => { if (!(w in ids)) { ids[w] = words.length; words.push(w); } return ids[w]; }); return { words, corpus, V: words.length }; }
+
+  /* kind: "lstm" | "rnn"。単語のベクトル E は両方で同じ値（シード固定）から始める */
+  function initParams(kind, V, H, D, seed) {
+    const randE = mulberry32(seed), rand = mulberry32(seed + (kind === "lstm" ? 1 : 2));
+    const E = Array.from({ length: V }, () => Array.from({ length: D }, () => randn(randE) * 0.5));
+    const g = (r, c, n) => Array.from({ length: r }, () => Array.from({ length: c }, () => randn(rand) / Math.sqrt(n)));
+    const k = kind === "lstm" ? 4 : 1;
+    return { kind, H, D, E, Wx: g(D, k * H, D), Wh: g(H, k * H, H), b: zeros(k * H), Wa: g(H, V, H), ba: zeros(V) };
+  }
+  function step(P, x, hPrev, cPrev) {
+    const H = P.H, A = vecMat(x, P.Wx), B = vecMat(hPrev, P.Wh);
+    for (let j = 0; j < A.length; j++) A[j] += B[j] + P.b[j];
+    if (P.kind === "rnn") { const h = A.map(Math.tanh); return { x, hPrev, h }; }
+    const f = [], g = [], i = [], o = [], c = [], tc = [], h = [];
+    for (let j = 0; j < H; j++) {
+      f[j] = sig(A[j]); g[j] = Math.tanh(A[H + j]); i[j] = sig(A[2 * H + j]); o[j] = sig(A[3 * H + j]);
+      c[j] = f[j] * cPrev[j] + g[j] * i[j]; tc[j] = Math.tanh(c[j]); h[j] = o[j] * tc[j];
+    }
+    return { x, hPrev, cPrev, f, g, i, o, c, tc, h };
+  }
+  function forward(P, corpus) {
+    const xs = corpus.slice(0, -1), ts = corpus.slice(1), T = xs.length;
+    let h = zeros(P.H), c = zeros(P.H), L = 0; const steps = [];
+    for (let t = 0; t < T; t++) {
+      const s = step(P, P.E[xs[t]], h, c); h = s.h; if (s.c) c = s.c;
+      const sc = vecMat(h, P.Wa); for (let k = 0; k < sc.length; k++) sc[k] += P.ba[k];
+      s.probs = softmax(sc); s.input = xs[t]; s.target = ts[t]; s.loss = -Math.log(s.probs[ts[t]]); L += s.loss; steps.push(s);
+    }
+    const meanLoss = L / T; return { steps, T, meanLoss, perplexity: Math.exp(meanLoss) };
+  }
+  function backward(P, F) {
+    const T = F.T, H = P.H, Vn = P.Wa[0].length, K = P.Wx[0].length;
+    const G = { E: zeros2(P.E.length, P.D), Wx: zeros2(P.D, K), Wh: zeros2(H, K), b: zeros(K), Wa: zeros2(H, Vn), ba: zeros(Vn) };
+    let dhNext = zeros(H), dcNext = zeros(H);
+    for (let t = T - 1; t >= 0; t--) {
+      const s = F.steps[t];
+      const ds = s.probs.map((p, k) => (p - (k === s.target ? 1 : 0)) / T);
+      for (let a = 0; a < H; a++) for (let k = 0; k < Vn; k++) G.Wa[a][k] += s.h[a] * ds[k];
+      for (let k = 0; k < Vn; k++) G.ba[k] += ds[k];
+      const dhUp = matVecT(P.Wa, ds);
+      const dh = dhUp.map((v, a) => v + dhNext[a]);
+      let dA;
+      if (P.kind === "rnn") dA = dh.map((v, a) => v * (1 - s.h[a] * s.h[a]));
+      else {
+        dA = zeros(4 * H); const dcPrev = zeros(H);
+        for (let a = 0; a < H; a++) {
+          const dsc = dcNext[a] + dh[a] * s.o[a] * (1 - s.tc[a] * s.tc[a]);
+          dcPrev[a] = dsc * s.f[a];
+          dA[a] = dsc * s.cPrev[a] * s.f[a] * (1 - s.f[a]);
+          dA[H + a] = dsc * s.i[a] * (1 - s.g[a] * s.g[a]);
+          dA[2 * H + a] = dsc * s.g[a] * s.i[a] * (1 - s.i[a]);
+          dA[3 * H + a] = dh[a] * s.tc[a] * s.o[a] * (1 - s.o[a]);
+        }
+        dcNext = dcPrev;
+      }
+      for (let j = 0; j < K; j++) G.b[j] += dA[j];
+      for (let a = 0; a < H; a++) for (let j = 0; j < K; j++) G.Wh[a][j] += s.hPrev[a] * dA[j];
+      for (let a = 0; a < P.D; a++) for (let j = 0; j < K; j++) G.Wx[a][j] += s.x[a] * dA[j];
+      const dx = matVecT(P.Wx, dA); for (let a = 0; a < P.D; a++) G.E[s.input][a] += dx[a];
+      dhNext = matVecT(P.Wh, dA);
+    }
+    return G;
+  }
+  function sgd(P, G, lr) {
+    const upd = (M, D) => { for (let i = 0; i < M.length; i++) { if (Array.isArray(M[i])) for (let j = 0; j < M[i].length; j++) M[i][j] -= lr * D[i][j]; else M[i] -= lr * D[i]; } };
+    upd(P.E, G.E); upd(P.Wx, G.Wx); upd(P.Wh, G.Wh); upd(P.b, G.b); upd(P.Wa, G.Wa); upd(P.ba, G.ba);
+  }
+  /* 勾配クリッピング：全部の勾配をまとめたベクトルの長さ（ノルム）が maxNorm を超えたら、maxNorm になるよう一律に縮める */
+  function clipGrads(G, maxNorm) {
+    const all = [G.E, G.Wx, G.Wh, G.b, G.Wa, G.ba]; let s = 0;
+    all.forEach((M) => M.forEach((r) => { if (Array.isArray(r)) r.forEach((v) => { s += v * v; }); else s += r * r; }));
+    const n = Math.sqrt(s); if (!(n > maxNorm)) return n; const k = maxNorm / n;
+    all.forEach((M) => M.forEach((r, i) => { if (Array.isArray(r)) for (let j = 0; j < r.length; j++) r[j] *= k; else M[i] = r * k; }));
+    return n;
+  }
+  function trainStep(P, corpus, lr, maxNorm) { const F = forward(P, corpus); const G = backward(P, F); if (maxNorm) clipGrads(G, maxNorm); sgd(P, G, lr); return F; }
+  const api = { tokenize, makeCorpus, initParams, forward, backward, clipGrads, trainStep, step };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LSTMEngine = api;
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+(function(){
+"use strict";
+var C = {CC:"#b07d12", F:"#c8243c", I:"#2a5bd7", G:"#1d8a4a", O:"#c76a00", K:"#4d5b59"};
+var FILL = {F:"#fde2e5", I:"#dde8fb", G:"#ddf3e3", O:"#fdebd6"};
+var STEPS = [
+  {lesson:"①", what:"入出力の違い", small:"c の線が1本増える"},
+  {lesson:"②", what:"記憶セル c", small:"次の時刻へ渡す記憶"},
+  {lesson:"③", what:"output ゲート", small:"c から h を作る"},
+  {lesson:"④", what:"forget ゲート", small:"どれだけ残すか"},
+  {lesson:"⑤", what:"新しい情報 g", small:"記憶に足す候補"},
+  {lesson:"⑥", what:"input ゲート", small:"足す量・完成"},
+  {lesson:"⑦", what:"勾配の流れ", small:"なぜ遠くまで届くか"},
+  {lesson:"⑧", what:"学習と評価", small:"RNN と並べて学習"}
+];
+// 説明用の値（3次元）
+var CP4 = [1.6, -0.8, 0.3, -1.2], G4 = [0.6, 0.9, -0.7, 0.4], ST4 = {f:[0.9,0.2,0.5,0.7], i:[0.3,1.0,0.0,0.6], o:[0.9,0.1,0.5,0.3]};
+var cPrev = [1.6, -0.8, 0.3];
+var gVal  = [0.6, 0.9, -0.7];
+var st = {f:[0.9,0.2,0.5], i:[0.3,1.0,0.0], o:[0.9,0.1,0.5]};
+var cur = -1, visited = {"-1":true};
+var GOALSTEP = {lesson:"⓪", what:"目標", small:"何を入れて何が出るか"};
+
+function tanh(x){ var e=Math.exp(2*x); return (e-1)/(e+1); }
+function f2(x){ var s=(Math.abs(x)<0.005?0:x).toFixed(2); return s.replace("-","−"); }
+function sub(base, s){ return '<i>'+base+'</i><sub>'+s+'</sub>'; }
+function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+
+/* ---------- 図 ---------- */
+function mk(){ return '<defs><marker id="ar" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="11" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#4d5b59"/></marker></defs>'; }
+function line(d, cls){ return '<path class="ln'+(cls?' '+cls:'')+'" d="'+d+'" marker-end="url(#ar)"/>'; }
+function lineN(d, cls){ return '<path class="ln'+(cls?' '+cls:'')+'" d="'+d+'"/>'; }
+function vkey(b,s){ return b+(s==='t−1'?'p':''); }
+function vlab(x,y,b,s,extra){ return '<text x="'+x+'" y="'+y+'" class="v" data-v="'+vkey(b,s)+'"'+(extra||'')+'>'+b+(s?'<tspan font-size="26" dy="9">'+s+'</tspan>':'')+'</text>'; }
+function node(x,y,sym,col,cls){ return '<g class="'+(cls||'')+'"><circle cx="'+x+'" cy="'+y+'" r="18" fill="#fff" stroke="'+col+'" stroke-width="2.6"/>'+(sym==="x"?'<circle cx="'+x+'" cy="'+y+'" r="4.5" fill="#202b2d"/>':'<text x="'+x+'" y="'+(y+8)+'" text-anchor="middle" font-size="24">+</text>')+'</g>'; }
+function gbox(x,key,label,cls){ return '<g class="'+(cls||'')+'" data-v="'+key.toLowerCase()+'"><rect x="'+(x-35)+'" y="310" width="70" height="50" rx="8" fill="'+FILL[key]+'" stroke="'+C[key]+'" stroke-width="2.2"/><text x="'+x+'" y="344" text-anchor="middle" font-size="28">'+label+'</text></g>'; }
+function newTag(x,y,col){ return '<text x="'+x+'" y="'+y+'" class="newtag halo" fill="'+col+'" text-anchor="middle">追加</text>'; }
+
+function figStage1(){
+  var s = '<svg class="fig" viewBox="0 0 1060 610" role="img" aria-label="RNN レイヤと LSTM レイヤの入出力の比較">'+mk();
+  // RNN
+  s += '<text x="270" y="40" text-anchor="middle" font-size="30" font-weight="700">RNN レイヤ</text>';
+  s += '<rect x="160" y="170" width="220" height="190" rx="10" fill="#eef2ef" stroke="#9aa8a4"/><text x="270" y="272" text-anchor="middle" font-size="30">RNN</text>';
+  s += vlab(40,310,"h","t−1")+line("M40,330 H158");
+  s += line("M380,330 H500")+vlab(465,310,"h","t");
+  s += lineN("M420,330 V110")+line("M420,110 V70")+vlab(432,80,"h","t");
+  s += line("M270,470 V362")+vlab(282,470,"x","t");
+  // LSTM
+  s += '<text x="790" y="40" text-anchor="middle" font-size="30" font-weight="700">LSTM レイヤ</text>';
+  s += '<rect x="680" y="170" width="220" height="190" rx="10" fill="#eef2ef" stroke="#9aa8a4"/><text x="790" y="272" text-anchor="middle" font-size="30">LSTM</text>';
+  s += '<g>'+vlab(560,190,"c","t−1",' fill="'+C.CC+'"')+'<path d="M560,210 H678" stroke="'+C.CC+'" stroke-width="3.4" fill="none" marker-end="url(#ar)"/></g>';
+  s += '<path d="M900,210 H1020" stroke="'+C.CC+'" stroke-width="3.4" fill="none" marker-end="url(#ar)"/>'+vlab(990,190,"c","t",' fill="'+C.CC+'"');
+  s += vlab(560,310,"h","t−1")+line("M560,330 H678");
+  s += line("M900,330 H1020")+vlab(990,310,"h","t");
+  s += lineN("M960,330 V222")+line("M960,198 V70")+vlab(972,80,"h","t");
+  s += line("M790,470 V362")+vlab(802,470,"x","t");
+  s += '<line x1="40" y1="540" x2="90" y2="540" stroke="'+C.CC+'" stroke-width="3.4"/><text x="102" y="549" class="s" fill="'+C.CC+'" font-weight="700">記憶セル c：横（次の時刻）にだけ進む</text>';
+  s += '<line x1="40" y1="580" x2="90" y2="580" stroke="#4d5b59" stroke-width="2.5"/><text x="102" y="589" class="s" fill="#4d5b59">上の層へ出るのは h だけ</text>';
+  return s+'</svg>';
+}
+
+function stageLbl(k){ return k<6 ? '<div class="stage-lbl">'+["","","②","③","④","⑤"][k]+'の段階：まだ途中（完成は⑥）</div>' : '<div class="stage-lbl" style="color:#087d79">⑥ 完成した LSTM レイヤ</div>'; }
+function figCell(k){ // k = 2..6
+  var s = '<svg class="fig" viewBox="-75 0 1210 680" role="img" aria-label="LSTM レイヤの中身">'+mk();
+  s += '<rect x="150" y="70" width="770" height="440" rx="14" fill="#f4f4f2" stroke="#bbb"/>';
+  s += '<text x="168" y="100" class="s" fill="#777">LSTM レイヤ（1時刻分）</text>';
+  // 前後の時刻の LSTM レイヤ（c と h が横につながる）
+  s += '<rect x="-70" y="70" width="86" height="440" rx="14" fill="#f4f4f2" stroke="#bbb"/><text x="-27" y="288" text-anchor="middle" class="s" fill="#777">前の</text><text x="-27" y="324" text-anchor="middle" class="s" fill="#777">時刻</text>';
+  s += '<rect x="1044" y="70" width="86" height="440" rx="14" fill="#f4f4f2" stroke="#bbb"/><text x="1087" y="288" text-anchor="middle" class="s" fill="#777">次の</text><text x="1087" y="324" text-anchor="middle" class="s" fill="#777">時刻</text>';
+  // 完成図では、ゲートごとに部品を枠でまとめる
+  if(k>=4) s += '<rect x="236" y="112" width="108" height="264" rx="8" fill="none" stroke="'+C.F+'" stroke-width="2.4" opacity=".8"/>';
+  if(k>=6) s += '<rect x="378" y="222" width="244" height="154" rx="8" fill="none" stroke="'+C.I+'" stroke-width="2.4" opacity=".8"/>';
+  if(k>=3) s += '<rect x="662" y="292" width="166" height="86" rx="8" fill="none" stroke="'+C.O+'" stroke-width="2.4" opacity=".8"/>';
+
+  var cls = function(stage){ return stage<k ? "old" : ""; };
+  // c 線
+  s += vlab(40,118,"c","t−1",' fill="'+C.CC+'"');
+  if(k<=3){
+    s += line("M18,140 H240","cc");
+    s += line("M640,140 H1040","cc");
+  } else {
+    s += line("M18,140 H272","cc");
+    s += node(290,140,"x",C.F,cls(4));
+    if(k>=5){ s += line("M308,140 H482","cc"); s += node(500,140,"+",C.K,cls(5)); s += lineN("M518,140 H878","cc"); }
+    else { s += lineN("M308,140 H878","cc"); }
+    s += line("M876,140 H1040","cc");
+  }
+  s += vlab(1000,118,"c","t",' fill="'+C.CC+'"');
+  // バス
+  s += vlab(40,448,"h","t−1");
+  var busEnd = k>=3 ? 710 : 440;
+  s += lineN("M18,470 H"+busEnd);
+  s += line("M200,618 V472")+vlab(212,575,"x","t");
+  s += '<text x="186" y="566" text-anchor="end" font-size="24" fill="#627170">Embedding から</text><text x="186" y="598" text-anchor="end" font-size="24" fill="#627170">単語の分散表現（1×'+TR.D+'）</text>';
+  for(var xb=0;xb<TR.D;xb++) s += '<rect x="'+(200-TR.D*15+xb*30)+'" y="620" width="30" height="26" fill="#f2f2f2" stroke="#333" stroke-width="1.5"/>';
+  s += '<text x="216" y="502" font-size="26" fill="#4d5b59">→ ここから右は <tspan font-style="italic">x</tspan><tspan font-size="19" dy="6">t</tspan><tspan dy="-6"> と </tspan><tspan font-style="italic">h</tspan><tspan font-size="19" dy="6">t−1</tspan><tspan dy="-6"> の両方を運ぶ</tspan></text>';
+  // 何らかの計算（c の作り方は④〜⑥で中身を作る）
+  if(k<=3){
+    s += '<g><rect x="240" y="115" width="400" height="315" rx="60" fill="#dfe3e1" stroke="#9aa8a4" stroke-dasharray="8 6"/>';
+    s += '<text x="440" y="252" text-anchor="middle" font-size="34">何らかの計算</text>';
+    s += '<text x="440" y="298" text-anchor="middle" class="s" fill="#627170">'+(k===2?'（③〜⑥で順に作る）':'（④〜⑥で順に作る）')+'</text></g>';
+    s += line("M440,470 V432");
+  }
+  // tanh(c) → h
+  if(k>=3) s += '<g class="'+cls(3)+'">'+line("M800,140 V188","cc")+'<rect data-v="tc" x="758" y="190" width="84" height="44" rx="22" fill="#fff" stroke="#4d5b59" stroke-width="2"/><text x="800" y="219" text-anchor="middle" font-size="28">tanh</text></g>';
+  if(k===2){
+    s += line("M640,380 H800 V470 H1040");
+  } else {
+    s += line("M800,234 V315", cls(3));
+    s += node(800,335,"x",C.O,cls(3));
+    s += line("M800,353 V470 H1040");
+  }
+  s += vlab(1000,448,"h","t");
+  s += lineN("M870,470 V152")+lineN("M870,128 V100")+line("M870,100 V40")+vlab(882,50,"h","t")+'<text x="856" y="50" text-anchor="end" class="s" fill="#627170">上の層 Affine へ</text>';
+  // output
+  if(k>=3){
+    s += '<g class="'+cls(3)+'">'+line("M710,470 V362")+gbox(710,"O","σ")+line("M745,335 H780")+'<text x="752" y="325" class="v" data-v="o" fill="'+C.O+'">o</text>'
+       +'<text x="710" y="550" text-anchor="middle" class="s" fill="'+C.O+'">output</text><text x="710" y="582" text-anchor="middle" class="s" fill="'+C.O+'">出す量</text></g>';
+  }
+  // forget
+  if(k>=4){
+    s += '<g class="'+cls(4)+'">'+line("M290,470 V362")+gbox(290,"F","σ")+line("M290,310 V160")+'<text x="300" y="230" class="v" data-v="f" fill="'+C.F+'">f</text>'
+       +'<text x="290" y="550" text-anchor="middle" class="s" fill="'+C.F+'">forget</text><text x="290" y="582" text-anchor="middle" class="s" fill="'+C.F+'">残す量</text></g>';
+  }
+  // g
+  if(k>=5){
+    s += '<g class="'+cls(5)+'">'+line("M570,470 V362")+gbox(570,"G","tanh");
+    if(k===5) s += lineN("M570,310 V250 H500")+line("M500,250 V160");
+    else s += line("M570,310 V250 H520");
+    s += '<text x="580" y="290" class="v" data-v="g" fill="'+C.G+'">g</text>'
+       +'<text x="570" y="550" text-anchor="middle" class="s" fill="'+C.G+'">新しい</text><text x="570" y="582" text-anchor="middle" class="s" fill="'+C.G+'">情報</text></g>';
+  }
+  // input
+  if(k>=6){
+    s += '<g>'+line("M430,470 V362")+gbox(430,"I","σ")+line("M430,310 V250 H480")+'<text x="440" y="290" class="v" data-v="i" fill="'+C.I+'">i</text>'
+       +node(500,250,"x",C.I)+line("M500,232 V160")
+       +'<text x="430" y="550" text-anchor="middle" class="s" fill="'+C.I+'">input</text><text x="430" y="582" text-anchor="middle" class="s" fill="'+C.I+'">足す量</text></g>';
+  }
+  if(k>=4) s += '<text x="300" y="640" class="s" fill="#555">上の横線（記憶セル c）は、掛け算と足し算だけで次の時刻へ進む</text>';
+  // 1×H の箱（c は金色、h は灰色）
+  var vb=function(x,y,fill,st){ var o=''; for(var q=0;q<cPrev.length;q++) o+='<rect x="'+(x+q*30)+'" y="'+y+'" width="30" height="26" fill="'+fill+'" stroke="'+st+'" stroke-width="1.5"/>'; return o; };
+  var CF="#f6e7c1", CS=C.CC, HF="#f2f2f2", HS="#4d5b59";
+  s += vb(20,152,CF,CS) + vb(1040-cPrev.length*30,152,CF,CS) + vb(20,482,HF,HS) + vb(1040-cPrev.length*30,482,HF,HS) + vb(936,26,HF,HS);
+  s += '<text x="20" y="206" font-size="24" fill="'+C.CC+'">1×'+cPrev.length+'</text><text x="20" y="536" font-size="24" fill="#4d5b59">1×'+cPrev.length+'</text>';
+  return s+'</svg>';
+}
+
+
+function valve(x,y,col,handle){ // body centered (x,y), handle direction "up"|"left"|"right"
+  var t='<g><rect x="'+(x-20)+'" y="'+(y-26)+'" width="40" height="52" rx="6" fill="#d9dedc" stroke="#6b7775" stroke-width="2"/>';
+  if(handle==="up") t+='<line x1="'+x+'" y1="'+(y-26)+'" x2="'+x+'" y2="'+(y-48)+'" stroke="#6b7775" stroke-width="4"/><ellipse cx="'+x+'" cy="'+(y-52)+'" rx="28" ry="8" fill="'+col+'" stroke="#4d5b59" stroke-width="1.5"/>';
+  if(handle==="left") t='<g><rect x="'+(x-26)+'" y="'+(y-20)+'" width="52" height="40" rx="6" fill="#d9dedc" stroke="#6b7775" stroke-width="2"/><line x1="'+(x-26)+'" y1="'+y+'" x2="'+(x-48)+'" y2="'+y+'" stroke="#6b7775" stroke-width="4"/><ellipse cx="'+(x-52)+'" cy="'+y+'" rx="8" ry="26" fill="'+col+'" stroke="#4d5b59" stroke-width="1.5"/>';
+  if(handle==="right") t='<g><rect x="'+(x-26)+'" y="'+(y-20)+'" width="52" height="40" rx="6" fill="#d9dedc" stroke="#6b7775" stroke-width="2"/><line x1="'+(x+26)+'" y1="'+y+'" x2="'+(x+48)+'" y2="'+y+'" stroke="#6b7775" stroke-width="4"/><ellipse cx="'+(x+52)+'" cy="'+y+'" rx="8" ry="26" fill="'+col+'" stroke="#4d5b59" stroke-width="1.5"/>';
+  return t+'</g>';
+}
+function vec3(a){ return '('+a.map(function(v){return v.toFixed(2);}).join(', ')+')'; }
+function figPipe(){
+  var s='<svg class="fig" viewBox="0 0 1060 470" role="img" aria-label="LSTM をパイプとバルブで表した図">'+mk();
+  var PC="#e9c766", PS="#b07d12";
+  // 制御（下）
+  s+='<g stroke="#8a9592" stroke-width="2" stroke-dasharray="6 5" fill="none"><path d="M200,430 H740"/><path d="M250,430 V227"/><path d="M612,430 V320"/><path d="M560,430 V392"/><path d="M728,430 V128"/></g>';
+  s+='<rect x="40" y="408" width="160" height="44" rx="8" fill="#fff" stroke="#8a9592"/>'+'<text x="120" y="436" text-anchor="middle" font-size="17">'+'<tspan font-style="italic" font-family="Times New Roman,serif">h</tspan><tspan font-size="12" dy="4">t−1</tspan><tspan dy="-4"> と </tspan><tspan font-style="italic" font-family="Times New Roman,serif">x</tspan><tspan font-size="12" dy="4">t</tspan></text>';
+  s+='<text x="1040" y="462" text-anchor="end" class="s" fill="#627170">点線：開き具合と g を決める</text>';
+  // 排水（forget で捨てる分）
+  s+='<path d="M300,212 V292" stroke="'+PS+'" stroke-width="20" fill="none"/><path d="M300,212 V292" stroke="'+PC+'" stroke-width="14" fill="none"/>';
+  s+='<rect x="278" y="296" width="44" height="8" rx="2" fill="#8a9592"/><path d="M292,310 v14 M300,312 v18 M308,310 v14" stroke="'+PC+'" stroke-width="3"/>';
+  s+='<text x="282" y="316" text-anchor="end" class="s" fill="'+C.F+'">残さなかった</text><text x="282" y="342" text-anchor="end" class="s" fill="'+C.F+'">分は捨てる</text>';
+  // g の流入
+  s+='<rect x="510" y="392" width="100" height="40" rx="8" fill="'+FILL.G+'" stroke="'+C.G+'" stroke-width="2"/><text x="560" y="418" text-anchor="middle" font-size="17">tanh → <tspan font-style="italic" font-family="Times New Roman,serif" fill="'+C.G+'">g</tspan></text>';
+  s+='<path d="M560,392 V212" stroke="#4f9a6a" stroke-width="20" fill="none"/><path d="M560,392 V212" stroke="#9fdcb3" stroke-width="14" fill="none"/>';
+  // 枝（h へ）
+  s+='<path d="M780,190 V70 H990" stroke="#4d7fb8" stroke-width="20" fill="none"/><path d="M780,190 V70 H990" stroke="#a9cbef" stroke-width="14" fill="none"/>';
+  s+='<path d="M990,70 H1030" class="ln" marker-end="url(#ar)"/>';
+  // 本管 c
+  s+='<rect x="60" y="182" width="930" height="36" rx="4" fill="'+PC+'" stroke="'+PS+'" stroke-width="2"/>';
+  s+='<path d="M90,200 H140 M420,200 H470 M640,200 H690 M870,200 H920" stroke="#fff" stroke-width="3" opacity=".8" marker-end="url(#ar)"/>';
+  s+='<path d="M990,200 H1030" class="ln" marker-end="url(#ar)"/>';
+  s+=vlab(20,172,"c","t−1")+vlab(1000,250,"c","t")+'<text x="1040" y="282" text-anchor="end" class="s" fill="#627170">そのまま次の時刻へ</text>';
+  s+=vlab(1000,50,"h","t")+'<text x="960" y="30" text-anchor="end" class="s" fill="#627170">上の層と次の時刻へ</text>';
+  // バルブ
+  s+=valve(250,200,C.F,"up")+'<text x="250" y="118" text-anchor="middle" class="s" font-weight="700" fill="'+C.F+'">forget '+'f'+'：残す量</text><text x="250" y="96" text-anchor="middle" class="s" fill="'+C.F+'">'+vec3(st.f)+'</text>';
+  s+=valve(560,292,C.I,"right")+'<text x="540" y="352" text-anchor="end" class="s" font-weight="700" fill="'+C.I+'">input i：注ぐ量</text><text x="540" y="376" text-anchor="end" class="s" fill="'+C.I+'">'+vec3(st.i)+'</text>';
+  s+='<rect x="752" y="132" width="56" height="34" rx="17" fill="#fff" stroke="#4d5b59" stroke-width="2"/><text x="780" y="155" text-anchor="middle" font-size="16">tanh</text>';
+  s+=valve(780,100,C.O,"left")+'<text x="705" y="56" text-anchor="end" class="s" font-weight="700" fill="'+C.O+'">output o：出す量</text><text x="705" y="80" text-anchor="end" class="s" fill="'+C.O+'">'+vec3(st.o)+'</text>';
+  s+='<text x="560" y="168" text-anchor="middle" class="s halo" fill="'+C.G+'">合流（足し算）</text>';
+  return s+'</svg>';
+}
+/* ---------- 数値 ---------- */
+function actGraph(kind){ // kind: "tanh"（③：c → tanh(c)）／"sig"（③：o の値）
+  var W=560, H=262, ox=40, gw=480, top=56, gh=160, mx=ox+gw/2, R=kind==="sig"?6:3;
+  var lo = kind==="sig"?0:-1, hi=1;
+  var gx=function(v){ return mx + Math.max(-R,Math.min(R,v))*(gw/2/R); };
+  var gy=function(y){ return top + gh - (y-lo)/(hi-lo)*gh; };
+  var f = kind==="sig" ? function(v){ return 1/(1+Math.exp(-v)); } : Math.tanh;
+  var col = kind==="sig" ? C.O : C.CC;
+  var s='<svg class="fig actg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+(kind==="sig"?"シグモイド関数":"tanh")+' のグラフ">';
+  s+='<text x="'+ox+'" y="28" font-size="20" font-weight="700">'+(kind==="sig"?'σ（シグモイド関数）：どんな値も <tspan fill="#b5177e">0〜1</tspan> に収める':'tanh：どんな値も <tspan fill="#b5177e">−1〜1</tspan> に収める')+'</text>';
+  s+='<line x1="'+ox+'" y1="'+gy(kind==="sig"?0:0)+'" x2="'+(ox+gw)+'" y2="'+gy(0)+'" stroke="#9aa8a4"/><line x1="'+mx+'" y1="'+top+'" x2="'+mx+'" y2="'+(top+gh)+'" stroke="#9aa8a4"/>';
+  [hi, kind==="sig"?0.5:-1].forEach(function(y){ s+='<line x1="'+ox+'" y1="'+gy(y)+'" x2="'+(ox+gw)+'" y2="'+gy(y)+'" stroke="#d7e0dc" stroke-dasharray="5 5"/><text x="'+(mx-8)+'" y="'+(gy(y)+6)+'" text-anchor="end" font-size="17" fill="#627170">'+(y===-1?'−1':y)+'</text>'; });
+  if(kind==="sig") s+='<text x="'+(mx-8)+'" y="'+(gy(0)-6)+'" text-anchor="end" font-size="17" fill="#627170">0</text>';
+  var d=''; for(var v=-R; v<=R+1e-9; v+=R/60) d+=(d?'L':'M')+gx(v).toFixed(1)+','+gy(f(v)).toFixed(1);
+  s+='<path d="'+d+'" fill="none" stroke="#3c9b8f" stroke-width="3"/>';
+  s+='<text x="'+(ox+gw)+'" y="'+(gy(0)-8)+'" text-anchor="end" font-size="16" fill="#627170">入れる値 →</text>';
+  var pts = [];
+  if(kind==="sig") st.o.forEach(function(o){ var c=Math.min(Math.max(o,1e-4),1-1e-4); pts.push([Math.log(c/(1-c)), o]); });
+  else cPrev.forEach(function(c){ pts.push([c, Math.tanh(c)]); });
+  pts.forEach(function(p,j){ var px=gx(p[0]), py=gy(p[1]);
+    s+='<line x1="'+px+'" y1="'+gy(kind==="sig"?0:0)+'" x2="'+px+'" y2="'+py+'" stroke="'+col+'" stroke-dasharray="4 4" stroke-width="2"/><circle cx="'+px+'" cy="'+py+'" r="7" fill="'+col+'" stroke="#fff" stroke-width="2"/>';
+    s+='<text x="'+(px-12)+'" y="'+(py+(p[0]>0?26:-12))+'" text-anchor="end" font-size="17" font-weight="700" fill="'+col+'">'+(j+1)+'番目</text>'; });
+  s+='<text x="'+ox+'" y="'+(H-10)+'" font-size="16" fill="#627170"><tspan fill="'+col+'">●</tspan>：'+(kind==="sig"?'表の o の値（スライダーで動く）':'表の c<tspan font-size="12" dy="4">t</tspan><tspan dy="-4"> の値と tanh(c</tspan><tspan font-size="12" dy="4">t</tspan><tspan dy="-4">)</tspan>')+'</text>';
+  return s+'</svg>';
+}
+function hCalc(){ var r=calc(cur+1); return '<b>数値で：'+F.h+' ＝ '+F.o+' ⊙ tanh('+F.c+')</b><ul class="lead-ul">'+r.h.map(function(v,j){ return '<li>'+(j+1)+'番目：<b class="cO">'+st.o[j].toFixed(2)+'</b> × '+r.th[j].toFixed(2)+' ＝ <b>'+v.toFixed(2)+'</b>'+(st.o[j]>=0.7?'（ほぼそのまま出す）':st.o[j]<=0.3?'（ほとんど出さない）':'（一部だけ出す）')+'</li>'; }).join('')+'</ul>'; }
+function cCalc(){ var k=cur+1, r=calc(k); return '<b>数値で：'+F.c+' ＝ '+F.f+' ⊙ '+F.cp+' ＋ '+(k>=6?F.i+' ⊙ ':'')+F.g+'</b><ul class="lead-ul">'+r.c.map(function(v,j){ var keep=st.f[j]*cPrev[j], add=(k>=6?st.i[j]:1)*gVal[j]; return '<li>'+(j+1)+'番目：<b class="cF">'+st.f[j].toFixed(2)+'</b> × <span class="cC">'+cPrev[j].toFixed(2)+'</span> ＋ '+(k>=6?'<b class="cI">'+st.i[j].toFixed(2)+'</b> × ':'')+'<span class="cG">'+gVal[j].toFixed(2)+'</span> ＝ '+keep.toFixed(2)+' ＋ '+add.toFixed(2)+' ＝ <b class="cC">'+v.toFixed(2)+'</b></li>'; }).join('')+'</ul>'; }
+
+/* 行列の形で見る（各ゲートの和を、行列の形と例の数値で示す） */
+var MXDEF = {f:[0.9,0.2,0.5,0.7], i:[0.3,1.0,0.0,0.6], o:[0.9,0.1,0.5,0.3]}, MXX=[0.2,0.4,0.6,-0.3,0.5,0.1], MXH=[0.12,0.51,-0.20,0.33];
+function r2(v){ return Math.round(v*100)/100; }
+function mxW(gi,r,c,off){ return r2((((r*7+c*3+gi*5+off)%9)-4)/10); }
+function mxBox(name, shape, rows, cols, cap, hl){
+  var o='<div class="mx"><div class="nm">'+name+'<span class="shp">（'+shape+'）</span></div><div class="cl">'+cols.map(function(c){return '<span>'+c+'</span>';}).join('')+'</div><table'+(hl?' class="hl" style="background:'+hl+'"':'')+'>';
+  rows.forEach(function(r){ o+='<tr>'+r.map(function(v){return '<td>'+(typeof v==="number"?v.toFixed(2).replace("-","−"):v)+'</td>';}).join('')+'</tr>'; });
+  return o+'</table><div class="cap">'+cap+'</div></div>';
+}
+function mxView(g){
+  var gi={o:0,f:1,g:2,i:3}[g], H=cPrev.length, D=TR.D, col={o:C.O,f:C.F,g:C.G,i:C.I}[g], fill={o:FILL.O,f:FILL.F,g:FILL.G,i:FILL.I}[g];
+  var x=MXX.slice(0,D), h=MXH.slice(0,H), Wx=[], Wh=[], b=[], sum=[], out=[];
+  for(var r=0;r<D;r++){ Wx.push([]); for(var c=0;c<H;c++) Wx[r].push(mxW(gi,r,c,0)); }
+  for(var r=0;r<H;r++){ Wh.push([]); for(var c=0;c<H;c++) Wh[r].push(mxW(gi,r,c,4)); }
+  for(var c=0;c<H;c++){
+    var a=0; for(var r=0;r<D;r++) a+=x[r]*Wx[r][c]; for(var r=0;r<H;r++) a+=h[r]*Wh[r][c];
+    var tg = g==="g" ? G4[c] : Math.min(0.98,Math.max(0.02,MXDEF[g][c]));
+    var pre = g==="g" ? 0.5*Math.log((1+tg)/(1-tg)) : Math.log(tg/(1-tg));
+    b.push(r2(pre-a)); sum.push(a+b[c]); out.push(g==="g"?Math.tanh(sum[c]):1/(1+Math.exp(-sum[c])));
+  }
+  var hc=[], gc=[], xc=[]; for(var c=0;c<H;c++){ hc.push('h['+c+']'); gc.push((c+1)+'番目'); } for(var r=0;r<D;r++) xc.push('x['+r+']');
+  var gs='<sup>('+g+')</sup>', act = g==="g"?'tanh':'σ', G='<i style="color:'+col+'">'+g+'</i>';
+  var t='<h3 class="sub-h">行列の形で見る<small>列の「1番目・2番目…」は '+G+' の各要素（下の表と同じ）。数値は説明用の例</small></h3><div class="mxrow">';
+  t+=mxBox(F.x,'1×'+D,[x],xc,'今の単語の分散表現');
+  t+='<span class="op">×</span>'+mxBox('<i>W</i><sub>x</sub>'+gs,D+'×'+H,Wx,gc,'行：x の次元<br>列：'+G+' の要素');
+  t+='<span class="op">＋</span>'+mxBox(F.hp,'1×'+H,[h],hc,'前の時刻の出力');
+  t+='<span class="op">×</span>'+mxBox('<i>W</i><sub>h</sub>'+gs,H+'×'+H,Wh,gc,'行：前の h の次元<br>列：'+G+' の要素');
+  t+='<span class="op">＋</span>'+mxBox('<i>b</i>'+gs,'1×'+H,[b],gc,'バイアス');
+  t+='</div><div class="mxrow"><span class="op">＝</span>'+mxBox('和','1×'+H,[sum],gc,'3つの項の和')+'<span class="arr">→ '+act+' →</span>'+mxBox(G,'1×'+H,[out],gc,(g==="g"?'<span class="rg">−1〜1</span> の値':'<span class="rg">0〜1</span> の値'),fill)+'</div>';
+  t+='<p class="note-sm">重み <i>W</i><sub>x</sub>'+gs+'・<i>W</i><sub>h</sub>'+gs+'・<i>b</i>'+gs+' は '+G+' 専用（f・i・o・g でそれぞれ別の重み）。'+F.x+' と '+F.hp+' はどのゲートでも同じ値。'+F.hp+' の例は RNN デモ①の <i>h</i><sub>0</sub>、'+F.x+' の例は「you」の分散表現と同じ値。結果は下の表の '+G+' の初期値（ほぼ同じ値）になる。</p>';
+  return t;
+}
+function calc(k){
+  var c = cPrev.slice();
+  if(k>=4) c = c.map(function(v,j){ return st.f[j]*v; });
+  if(k===5) c = c.map(function(v,j){ return v+gVal[j]; });
+  if(k>=6) c = c.map(function(v,j){ return v+st.i[j]*gVal[j]; });
+  var th = c.map(tanh);
+  var h = k>=3 ? th.map(function(v,j){ return st.o[j]*v; }) : th;
+  return {c:c, th:th, h:h};
+}
+function barCell(v, col, max){
+  max = max||2; var w = Math.min(Math.abs(v)/max,1)*50;
+  var left = v>=0 ? 50 : 50-w;
+  return '<div class="num">'+f2(v)+'</div><div class="bar"><div class="mid"></div><div class="fill" style="left:'+left+'%;width:'+w+'%;background:'+col+'"></div></div>';
+}
+function gateCell(key, j){
+  var v = st[key][j];
+  return '<div class="num" id="gv-'+key+j+'">'+v.toFixed(2)+'</div><input type="range" min="0" max="1" step="0.05" value="'+v+'" data-gate="'+key+'" data-j="'+j+'" aria-label="'+key+' の '+(j+1)+'番目の要素">';
+}
+function row(name, note, cells, cls, id){ return '<tr class="'+(cls||'')+'"><td class="name">'+name+(note?'<small>'+note+'</small>':'')+'</td>'+cells.map(function(x,j){return '<td class="cell"'+(id?' id="'+id+j+'"':'')+'>'+x+'</td>';}).join('')+'</tr>'; }
+function IDX(){ return cPrev.map(function(_,j){ return j; }); }
+function setExampleH(H){ cPrev = CP4.slice(0,H); gVal = G4.slice(0,H); st = {f:ST4.f.slice(0,H), i:ST4.i.slice(0,H), o:ST4.o.slice(0,H)}; }
+function table(k){
+  var r = calc(k), out = '';
+  var hd = '<tr><th style="text-align:left">ベクトル</th>'+IDX().map(function(j){return '<th>'+(j+1)+'番目</th>';}).join('')+'</tr>';
+  out += row('<span class="hv cC" data-v="cp">'+sub("c","t−1")+'</span>', "前の記憶", cPrev.map(function(v){return barCell(v,"#d9b45a");}));
+  if(k>=4) out += row('<span class="hv" data-v="f"><i class="cF">f</i></span>', "forget：残す量（<span class='rg'>0〜1</span>）", IDX().map(function(j){return gateCell("f",j);}), "gate f");
+  if(k>=5) out += row('<span class="hv" data-v="g"><i class="cG">g</i></span>', "新しい情報：記憶の候補（<span class='rg'>−1〜1</span>）", gVal.map(function(v){return barCell(v,"#5fae7e",1);}));
+  if(k>=6) out += row('<span class="hv" data-v="i"><i class="cI">i</i></span>', "input：足す量（<span class='rg'>0〜1</span>）", IDX().map(function(j){return gateCell("i",j);}), "gate i");
+  var cnote = k<=3 ? "（まだ c<sub>t−1</sub> と同じ値）" : "新しい記憶";
+  out += row('<span class="hv" data-v="c">'+sub("c","t")+'</span>', cnote, r.c.map(function(v){return barCell(v,"#c99a2e");}), "res", "rc");
+  if(k>=3) out += row('<span class="hv" data-v="tc">tanh('+sub("c","t")+')</span>', "<span class='rg'>−1〜1</span> に収める", r.th.map(function(v){return barCell(v,"#9aa8a4",1);}), "", "rt");
+  if(k>=3) out += row('<span class="hv" data-v="o"><i class="cO">o</i></span>', "output：出す量（<span class='rg'>0〜1</span>）", IDX().map(function(j){return gateCell("o",j);}), "gate o");
+  if(k>=3) out += row('<span class="hv" data-v="h">'+sub("h","t")+'</span>', "出力（右と上へ）", r.h.map(function(v){return barCell(v,"#3c9b8f",1);}), "outh", "rh");
+  return '<table class="vt">'+hd+out+'</table>';
+}
+
+
+var PRESETS = [
+  ["第13回スライドの英文","You say goodbye and I say hello."],
+  ["英文：like が2回","I like cats and you like dogs."],
+  ["英文：2つの文","The cat sat. The dog ran."],
+  ["日本語（分かち書き）","私 は 犬 が 好き 、 姉 は 猫 が 好き 。"],
+  ["短い英文（3語）","I drink coffee."]
+];
+var TR = {preset:0, H:2, D:3, lr:0.5, clip:1, epoch:0, running:false, show:"lstm", hist:{lstm:[],rnn:[]}, ppl0:{}};
+function trReset(){
+  TR.running=false; TR.cor = LSTMEngine.makeCorpus(PRESETS[TR.preset][1]);
+  TR.P = {lstm:LSTMEngine.initParams("lstm",TR.cor.V,TR.H,TR.D,20261219), rnn:LSTMEngine.initParams("rnn",TR.cor.V,TR.H,TR.D,20261219)};
+  TR.epoch=0; TR.F = {lstm:LSTMEngine.forward(TR.P.lstm,TR.cor.corpus), rnn:LSTMEngine.forward(TR.P.rnn,TR.cor.corpus)};
+  TR.ppl0 = {lstm:TR.F.lstm.perplexity, rnn:TR.F.rnn.perplexity};
+  TR.hist={lstm:[TR.ppl0.lstm], rnn:[TR.ppl0.rnn]};
+}
+function trRecompute(){ TR.F = {lstm:LSTMEngine.forward(TR.P.lstm,TR.cor.corpus), rnn:LSTMEngine.forward(TR.P.rnn,TR.cor.corpus)}; }
+function trTrain(n){
+  for(var e=0;e<n && TR.epoch<3000;e++){
+    LSTMEngine.trainStep(TR.P.lstm,TR.cor.corpus,TR.lr,TR.clip); LSTMEngine.trainStep(TR.P.rnn,TR.cor.corpus,TR.lr,TR.clip); TR.epoch++;
+    if(TR.epoch%5===0 || n===1){ trRecompute(); TR.hist.lstm.push(TR.F.lstm.perplexity); TR.hist.rnn.push(TR.F.rnn.perplexity); }
+  }
+  trRecompute();
+}
+function trLoop(){ if(!TR.running) { trUpdate(); return; } trTrain(40); if(TR.epoch>=3000) TR.running=false; trUpdate(); if(TR.running) setTimeout(trLoop,66); }
+function heat(v, col){ // v: 0〜1
+  var a = Math.max(0,Math.min(1,v));
+  return '<span class="hc" title="'+v.toFixed(2)+'" style="background:'+col+';opacity:'+(0.12+0.88*a).toFixed(2)+'"></span>';
+}
+function trPair(){
+  var C=TR.cor.corpus, T=C.length-1;
+  for(var a=0;a<T;a++) for(var b=a+1;b<T;b++) if(C[a]===C[b] && C[a+1]!==C[b+1]) return [a,b];
+  return null;
+}
+function trHeat(m){
+  var F=TR.F[m], W=TR.cor.words, C=TR.cor.corpus, P=trPair();
+  var head='<thead><tr><th>時刻：入力 → 正解</th>'+W.map(function(w){return '<th>'+esc(w)+'</th>';}).join('')+'<th>損失 −log(正解の確率)</th></tr></thead>';
+  var body=F.steps.map(function(st,i){
+    return '<tr class="'+(P && st.input===C[P[0]]?'say':'')+'"><th>'+i+'：'+esc(W[st.input])+' → '+esc(W[st.target])+'</th>'
+      + st.probs.map(function(p,k){ return '<td class="'+(k===st.target?'ans':'')+'" style="background:rgba(8,125,121,'+(p*0.85).toFixed(3)+');color:'+(p>0.55?'#fff':'#202b2d')+'">'+p.toFixed(2)+'</td>'; }).join('')
+      + '<td class="loss">'+st.loss.toFixed(3)+'</td></tr>';
+  }).join('');
+  return '<div class="scroll"><table class="heat">'+head+'<tbody>'+body+'</tbody></table></div>';
+}
+function trGates(){
+  var F=TR.F.lstm, W=TR.cor.words;
+  var rows=F.steps.map(function(st,t){
+    return '<tr><th>'+t+'：'+esc(W[st.input])+'</th><td>'+st.f.map(function(v){return heat(v,C.F);}).join('')+'</td><td>'+st.i.map(function(v){return heat(v,C.I);}).join('')+'</td><td>'+st.o.map(function(v){return heat(v,C.O);}).join('')+'</td></tr>';
+  }).join('');
+  return '<div class="scroll"><table class="gt2"><tr><th>時刻：入力</th><th class="cF">f（残す量）</th><th class="cI">i（足す量）</th><th class="cO">o（出す量）</th></tr>'+rows+'</table></div>';
+}
+function trNotes(){
+  var W=TR.cor.words, C=TR.cor.corpus, P=trPair(), V=TR.cor.V, n='';
+  var m=TR.show, nm = m==="lstm"?"LSTM":"RNN";
+  n+='<div class="box-note"><b>表の読み方：</b>1行が1時刻。数値は '+nm+' の言語モデルの Softmax の出力（次の語の確率）で、赤枠が正解の語。'+(P?'黄色の行は、入力が '+esc(W[C[P[0]]])+' の時刻。':'')+'<br><b>パープレキシティ</b>は「次の語の候補が何個に絞れたか」の目安。どの語も同じ確率なら語彙数 '+V+'、全部当たれば 1。学習前の値は重みの初期値しだいで、'+V+' より大きくなることもある。</div>';
+  function weak(mm){ return TR.F[mm].steps.map(function(st,t){return st.probs[st.target]<0.5?t:-1;}).filter(function(t){return t>=0;}); }
+  if(TR.epoch>=1000){
+    var wl=weak("lstm"), wr=weak("rnn");
+    var desc=function(name,w){ return w.length? name+' は時刻 '+w.join('・')+' で正解の確率が 0.5 未満（まだ当てられない）。' : name+' は全時刻で正解の確率が 0.5 以上。'; };
+    n+='<div class="box-note '+(wl.length||wr.length?'red':'')+'"><b>'+TR.epoch+'回学習後：</b>'+desc("LSTM",wl)+desc("RNN",wr)+'</div>';
+  }
+  n+='<div class="box-note gold"><b>この例文では、RNN も LSTM も学習できる。</b>文が短く（'+(C.length-1)+'時刻）、次の語を当てるのに必要なのは数語前までの情報なので、RNN の h でも足りる。どちらが早く下がるかは、H と重みの初期値で変わる（LSTM は調整する重みが4倍ある）。LSTM が有利になるのは、離れた語の情報が必要な長い文（長期依存）を学習するとき。</div>';
+  n+='<div class="check"><b>確認：</b>H ＝ 2 と H ＝ 4 で、それぞれ「100回更新」を3回（300回）行う。LSTM と RNN のパープレキシティはどちらが早く下がるか。それはなぜか。<details><summary>答え</summary><p>'+(TR.preset===0?'この例文では、300回でのパープレキシティは H ＝ 2 で LSTM 約 1.29・RNN 約 1.43、H ＝ 4 で LSTM 約 1.06・RNN 約 1.02。3000回ではどちらも 1.0 近くになり、2つの say の次（goodbye と hello）も当てる。':'結果は例文と初期値によって変わる。表で、正解の語の確率が 1 に近づくかを確かめる。')+'短い文では、記憶セルやゲートがなくても前の数語の情報は h に残せるので、差は小さい。LSTM は調整する重みが4倍あるので、そのぶん学習に回数がかかることがある。</p></details></div>';
+  return n;
+}
+function trChart(){
+  var cv=document.getElementById("ppl"); if(!cv) return;
+  var dpr=window.devicePixelRatio||1, w=cv.clientWidth||600, h=cv.clientHeight||180;
+  cv.width=w*dpr; cv.height=h*dpr; var g=cv.getContext("2d"); g.scale(dpr,dpr); g.clearRect(0,0,w,h);
+  var V=TR.cor.V, ymin=1, ymax=Math.max(3,V+0.5), L=30;
+  function Y(v){ return h-22-((Math.min(v,ymax)-ymin)/(ymax-ymin))*(h-34); }
+  g.font="12px sans-serif"; g.fillStyle="#627170"; g.strokeStyle="#d7e0dc"; g.lineWidth=1;
+  [1,Math.round((1+V)/2),V].forEach(function(v){ var y=Y(v); g.beginPath(); g.moveTo(L,y); g.lineTo(w-6,y); g.stroke(); g.fillText(String(v),8,y+4); });
+  g.fillText("重み更新 0 → "+TR.epoch+"回", L, h-6);
+  [["rnn","#8a9592"],["lstm","#6f4aa8"]].forEach(function(p){
+    var hs=TR.hist[p[0]]; if(hs.length<2) return; g.strokeStyle=p[1]; g.lineWidth=2.4; g.beginPath();
+    hs.forEach(function(v,i){ var x=L+(i/(hs.length-1))*(w-L-8), y=Y(v); i?g.lineTo(x,y):g.moveTo(x,y); }); g.stroke();
+  });
+}
+function trUpdate(){
+  sbUpdate();
+  if(cur===-1 && document.getElementById("goalfig")){ document.getElementById("goalfig").innerHTML=figGoal(); document.getElementById("goalnote").innerHTML=goalNote(); }
+  if(cur===-1 && document.getElementById("mapfig")) document.getElementById("mapfig").innerHTML=figMap();
+  if(cur!==7) return;
+  var FL=TR.F.lstm, FR=TR.F.rnn, m=TR.show, Fm=TR.F[m], T=Fm.T;
+  function set(id,v){ document.getElementById(id).textContent=v; }
+  set("ep",TR.epoch); set("ll",FL.meanLoss.toFixed(3)); set("pl",FL.perplexity.toFixed(3)); set("lr2",FR.meanLoss.toFixed(3)); set("pr",FR.perplexity.toFixed(3));
+  set("p0",TR.ppl0.lstm.toFixed(2)+" ／ "+TR.ppl0.rnn.toFixed(2));
+  document.getElementById("lline").innerHTML=(m==="lstm"?"LSTM":"RNN")+'：<i>L</i> ＝ ('+Fm.steps.map(function(st){return st.loss.toFixed(3);}).join(" ＋ ")+') ÷ '+T+' ＝ '+Fm.meanLoss.toFixed(3)+'　→　パープレキシティ ＝ <i>e</i><sup><i>L</i></sup> ＝ <i>e</i><sup>'+Fm.meanLoss.toFixed(3)+'</sup> ＝ '+Fm.perplexity.toFixed(3);
+  document.getElementById("heatbox").innerHTML=trHeat(m);
+  document.getElementById("gatebox").innerHTML=trGates();
+  document.getElementById("trnote").innerHTML=trNotes();
+  document.getElementById("go").innerHTML = TR.running ? "❚❚ 停止" : "▶ 連続学習";
+  ["lstm","rnn"].forEach(function(k){ document.getElementById("sh-"+k).setAttribute("aria-pressed", String(TR.show===k)); });
+  document.getElementById("tbadge").textContent = TR.epoch>0 ? TR.epoch+"回学習後の重み" : "";
+  trChart();
+}
+function trPage(){
+  var W=TR.cor.words, C=TR.cor.corpus, T=C.length-1, t='';
+  t+='<h2 class="tab-title">⑧ 学習と評価：LSTM と RNN を並べて学習<span class="trained-badge" id="tbadge"></span></h2>';
+  t+='<p class="tab-lead">RNN 段階学習の「④ 学習と評価」と同じ例文・同じ学習データで、LSTM の言語モデル（Embedding → LSTM → Affine → Softmax）を学習する。同じ設定の RNN の言語モデルも同時に学習して比べる。</p>';
+  t+='<p class="goal"><b>確かめること：</b>LSTM も RNN と同じように学習でき、正解の語の確率が上がり、パープレキシティが 1 に近づく。短い例文では、2つのモデルの差は小さい。</p>';
+  t+='<p class="note-sm" style="margin:0 0 10px">例文・D・H・学習率は左の列で決める（今は D ＝ '+TR.D+'、H ＝ '+TR.H+'、η ＝ '+TR.lr.toFixed(2)+'、勾配クリッピング 1）。2つのモデルは単語ベクトルの初期値が同じ。</p>';
+  t+='<p class="l-line">学習データ（RNN 段階学習と同じ）：語彙数 V ＝ '+TR.cor.V+'。入力 xs ＝ ['+C.slice(0,T).join(", ")+']（'+C.slice(0,T).map(function(i){return esc(W[i]);}).join(" ")+'）、正解 ts ＝ ['+C.slice(1).join(", ")+']（1語ずらした '+T+'語）。</p>';
+  t+='<div class="metric-row"><div><span>重み更新</span><strong id="ep">0</strong></div>'
+    +'<div class="lm"><span>LSTM：損失の平均 <i>L</i></span><strong id="ll">-</strong></div><div class="lm ppl"><span>LSTM：パープレキシティ</span><strong id="pl">-</strong></div>'
+    +'<div class="rm"><span>RNN：損失の平均 <i>L</i></span><strong id="lr2">-</strong></div><div class="rm"><span>RNN：パープレキシティ</span><strong id="pr">-</strong></div>'
+    +'<div><span>学習前のパープレキシティ（LSTM ／ RNN）</span><strong id="p0" style="color:var(--muted);font-size:20px">-</strong></div></div>';
+  t+='<div class="mode-buttons"><button type="button" id="s1">⏭ 1回更新</button><button type="button" id="s100">⏩ 100回更新</button><button type="button" class="primary" id="go">▶ 連続学習</button><button type="button" id="rst">↺ 初期値に戻す</button><span class="note-sm" style="margin:0 0 0 6px">文全体（全時刻）の損失の平均で、BPTT により全部の重みを更新する。勾配が大きすぎるときは長さ 1 に縮めてから更新する（勾配クリッピング：勾配爆発の対策）。連続学習は3000回で停止。</span></div>';
+  t+='<canvas id="ppl" aria-label="パープレキシティの推移"></canvas>';
+  t+='<p class="note-sm" style="margin-top:2px"><span style="color:#6f4aa8;font-weight:700">━ LSTM</span>　<span style="color:#8a9592;font-weight:700">━ RNN</span>　縦軸はパープレキシティ（全部当たれば 1、どの語も同じ確率なら語彙数 '+TR.cor.V+'）。</p>';
+  t+='<div class="mode-buttons" style="margin-top:14px"><span class="lbl">表に出すモデル</span><button type="button" id="sh-lstm" aria-pressed="true">LSTM</button><button type="button" id="sh-rnn" aria-pressed="false">RNN</button></div>';
+  t+='<p class="l-line" id="lline"></p>';
+  t+='<div id="heatbox"></div>';
+  t+='<div id="trnote"></div>';
+  t+='<h3 class="sub-h">LSTM のゲートの開き（各時刻）<small>f・i・o は H 個ずつ。色が濃いほど 1 に近い（開いている）。マウスを置くと値</small></h3><div id="gatebox"></div>';
+  return t;
+}
+/* ---------- 各段階の文章 ---------- */
+var F = {
+  c:'<span class="cC"><i>c</i><sub>t</sub></span>', cp:'<span class="cC"><i>c</i><sub>t−1</sub></span>', h:'<i>h</i><sub>t</sub>', hp:'<i>h</i><sub>t−1</sub>', x:'<i>x</i><sub>t</sub>',
+  f:'<i class="cF">f</i>', i:'<i class="cI">i</i>', g:'<i class="cG">g</i>', o:'<i class="cO">o</i>'
+};
+function HV(k){ return '<span class="hv" data-v="'+k+'">'+F[k]+'</span>'; }
+function gateEqH(key, name, act){
+  return HV(key)+' ＝ '+act+'('+HV('x')+'<i>W</i><sub>x</sub><sup>('+name+')</sup> ＋ '+HV('hp')+'<i>W</i><sub>h</sub><sup>('+name+')</sup> ＋ <i>b</i><sup>('+name+')</sup>)';
+}
+function gateEq(key, name, act){
+  return F[key]+' ＝ '+act+'('+F.x+'<i>W</i><sub>x</sub><sup>('+name+')</sup> ＋ '+F.hp+'<i>W</i><sub>h</sub><sup>('+name+')</sup> ＋ <i>b</i><sup>('+name+')</sup>)';
+}
+function page(k){
+  var t = '';
+  if(k===-1) return goalPage();
+  if(k===6) return grPage();
+  if(k===7) return trPage();
+  var cR='<i style="color:'+C.CC+'">c</i><sub style="color:'+C.CC+'">t</sub>';
+  if(k===0){
+    t += '<h2 class="tab-title">① 入出力の違い：記憶セル c の線が増える</h2>';
+    t += '<p class="tab-lead">RNN と LSTM の入出力だけを比べる。</p>';
+    t += '<p class="goal"><b>確かめること：</b>LSTM は、隠れ状態 h とは別に、次の時刻へ渡す線（<span style="color:'+C.CC+'">記憶セル c</span>）を1本多く持つ。</p>';
+    t += '<div class="two-col"><div>'+figStage1()+'</div><div>';
+    t += '<h3 class="sub-h">RNN レイヤ</h3><div class="box-note">次の時刻へ渡すのは '+F.h+' の1本だけ。その同じ '+F.h+' が上の層への出力にもなる。h が「記憶」と「出力」を兼ねる。</div>';
+    t += '<h3 class="sub-h">LSTM レイヤ</h3><div class="box-note" style="border-left-color:'+C.CC+'">次の時刻へ '+F.h+' と <b style="color:'+C.CC+'">記憶セル '+cR+'</b> の2本を渡す。上の層へ出るのは '+F.h+' だけ。'+cR+' はレイヤの中だけで使う記憶。</div>';
+    t += '<div class="box-note gold"><b><span style="color:'+C.CC+'">記憶セル c</span> とは：</b>値を次の時刻へ持ち越す、記憶の入れ物。「セル」はメモリの区画（値を1つしまっておく場所）の意味。'+cR+' の1つ1つの要素がセルで、隠れ状態と同じ <i>H</i> 個（例：<i>H</i> ＝ 32 なら32個）並ぶ。</div>';
+    t += '<div class="box-note gold">なぜ線を分けるか：RNN は、前の情報 '+F.hp+' を毎時刻「<i>W</i><sub>h</sub> の積 → tanh」の計算に通してから次へ渡す。逆伝播でも、勾配が1時刻さかのぼるたびに同じ計算を通るので、遠い語の勾配が小さくなる（<b>勾配消失</b>）。LSTM は、この計算を通さずに次の時刻へ渡す専用の線 <b style="color:'+C.CC+'">c</b> を持つ。</div>';
+    t += '<h3 class="sub-h">英語での呼び名<small>英語の教材（AI by Hand、Tom Yeh）では次の呼び方もする</small></h3><table class="gt"><tr><th style="white-space:nowrap">このデモ</th><th>英語での呼び名</th><th>中身</th></tr>'
+      + '<tr><td style="white-space:nowrap" class="cC">記憶セル '+cR+'</td><td>Cell State<br><span style="white-space:nowrap">Long-term Memory</span><br>（長期記憶）</td><td>何時刻も先まで持ち越す値。上の層へは出さない</td></tr>'
+      + '<tr><td style="white-space:nowrap">隠れ状態 '+F.h+'</td><td>Hidden State<br><span style="white-space:nowrap">Short-term Memory</span><br>（短期記憶）</td><td>毎時刻 '+cR+' から計算する値。上の層と次の時刻へ出す</td></tr>'
+      + '<tr><td style="white-space:nowrap" class="cG">新しい情報 <i>g</i></td><td><span style="white-space:nowrap">Candidate Memory</span><br>（記憶の候補）</td><td>'+cR+' に足す前の候補（⑤）</td></tr></table>';
+    t += '<p class="note-sm">入力と出力だけを見ると、どちらも「'+F.x+' を入れると '+F.h+' が出る」部品。Keras では <code>SimpleRNN(32)</code> を <code>LSTM(32)</code> に置き換えるだけで使える。</p>';
+    t += '</div></div>';
+    return t;
+  }
+  var head = {
+    1:['② 記憶セル c：次の時刻へ渡す記憶','<ul class="lead-ul"><li><b class="cC">記憶セル '+F.c+'</b>：次の時刻へ渡す LSTM 専用の記憶（①の金色の線）。英語では Cell State、Long-term Memory とも呼ぶ</li><li>'+F.c+' は '+F.h+' と同じ形の行ベクトル：1×<i>H</i>（今は <i>H</i> ＝ '+cPrev.length+' なので 1×'+cPrev.length+'）</li><li>'+F.c+' は LSTM レイヤの中だけで受け渡し、上の層へは出さない</li><li>最初の時刻（<i>t</i> ＝ 0）は、前の時刻がないので <span class="cC"><i>c</i><sub>−1</sub></span> も <i>h</i><sub>−1</sub> もすべて 0 から始める</li><li>この②では、'+F.c+' が前の時刻から入り、次の時刻へ出ることだけを示す</li><li>灰色の「何らかの計算」の中身は③〜⑥で作る（'+F.h+' の作り方は③、'+F.c+' の作り方は④〜⑥）</li></ul>','<b>確かめること：</b>LSTM レイヤは、'+F.h+' とは別に '+F.c+' を前の時刻から受け取り、次の時刻へ渡す。上の層へ出るのは '+F.h+' だけ。'],
+    2:['③ output ゲート o：c から h を作る','ここでは '+F.h+' を記憶セル '+F.c+' から作る。記憶の中には今は出力しなくてよいものもあるので、tanh('+F.c+') のうちどれだけを出すかを '+F.o+' で決める。','<b>確かめること：</b>'+F.o+' の値（<span class="rg">0〜1</span>）を動かすと、'+F.c+' は変わらず、'+F.h+' だけが変わる。'],
+    3:['④ forget ゲート f：前の記憶をどれだけ残すか','ここから「何らかの計算」の中身を作る。まず、前の記憶 '+F.cp+' のうち、もう要らないものを忘れる仕組みを入れる。','<b>確かめること：</b>'+F.f+' を 1 に近づけると '+F.cp+' がほぼそのまま残り、0 に近づけると消える。要素ごとに別々に決まる。'],
+    4:['⑤ 新しい情報 g：記憶に足す候補','④までの式は '+F.c+' ＝ '+F.f+' ⊙ '+F.cp+'。f を掛けて減らせるだけで、今読んだ語の情報が記憶に入らない。','<b>確かめること：</b>'+F.g+' を足すと、'+F.cp+' になかった情報が '+F.c+' に入る。'],
+    5:['⑥ input ゲート i：新しい情報をどれだけ足すか（完成）','⑤では '+F.g+' を毎回まるごと足していた。今の語の情報が要らない場合でも、記憶に書き込まれてしまう。','<b>確かめること：</b>'+F.i+' を 0 にすると '+F.g+' は足されず、1 にするとすべて足される。これで LSTM が完成する。']
+  }[k];
+  t += '<h2 class="tab-title">'+head[0]+'</h2><div class="tab-lead">'+head[1]+'</div><p class="goal">'+head[2]+'</p>';
+  var dimNote = k===1 ? '<div class="box-note"><b>LSTM を作る前に、次元を先に決める</b>（RNN と同じく自分で決める値で、学習では変わらない）。<br>・単語の分散表現の次元 <i>D</i>：入力 '+F.x+' の要素の数<br>・隠れ状態の次元 <i>H</i>：'+F.h+' の要素の数。<b>記憶セル '+F.c+' も同じ <i>H</i> 個</b><br>ここでは左の「02 モデル」で決めた <i>H</i> ＝ '+cPrev.length+'。'+F.cp+' は前の時刻から渡された記憶で、値 '+vec3(cPrev)+' は説明のために決めた例（実際は前の時刻の計算で決まる）。</div>' : '';
+  var probNote = '';
+  if(k===1) probNote = '<div class="box-note red">残る問題：'+F.h+' を '+F.c+' からどう作るか（今は「何らかの計算」の中）。→ ③ output ゲート</div>';
+  if(k===2) probNote = '<div class="box-note red">残る問題：「何らかの計算」の中で '+F.c+' をどう作るか。前の記憶のうち不要なものを忘れられない。→ ④ forget ゲート</div>';
+  if(k===3) probNote = '<div class="box-note red">残る問題：'+F.f+' は <span class="rg">0〜1</span> なので、'+F.c+' の大きさは '+F.cp+' 以下にしかならない。忘れるだけで、新しく覚えられない。→ ⑤ 新しい情報 g</div>';
+  if(k===4) probNote = '<div class="box-note red">残る問題：'+F.g+' を毎回まるごと足すので、要らない情報も記憶に入る。→ ⑥ input ゲート</div>';
+  t += '<div class="two-col"><div class="cellfig">'+stageLbl(k+1)+figCell(k+1)+((k>=2&&k<=5)?mxView(['','','o','f','g','i'][k]):'')+dimNote+probNote+'</div><div class="cellbody">';
+  // 式
+  var eq = '';
+  if(k===1) eq = HV('cp')+'（前の時刻から）→ 何らかの計算 → '+HV('c')+'（次の時刻へ）<span class="lbl">'+F.c+' の式は④〜⑥で示す</span>';
+  if(k===2) eq = HV('h')+' ＝ '+HV('o')+' ⊙ <span class="hv" data-v="tc">tanh('+F.c+')</span><br>'+gateEqH("o","o","σ");
+  if(k===3) eq = HV('c')+' ＝ '+HV('f')+' ⊙ '+HV('cp')+'<br>'+gateEqH("f","f","σ")+'<br>'+HV('h')+' ＝ '+HV('o')+' ⊙ <span class="hv" data-v="tc">tanh('+F.c+')</span>';
+  if(k===4) eq = HV('c')+' ＝ '+HV('f')+' ⊙ '+HV('cp')+' ＋ '+HV('g')+'<span class="lbl">まだ途中の式。⑥で ＋ '+F.i+' ⊙ '+F.g+' になる</span><br>'+gateEqH("g","g","tanh")+'<br>'+HV('h')+' ＝ '+HV('o')+' ⊙ <span class="hv" data-v="tc">tanh('+F.c+')</span>';
+  if(k===5) eq = HV('c')+' ＝ '+HV('f')+' ⊙ '+HV('cp')+' ＋ '+HV('i')+' ⊙ '+HV('g')+'<br>'+HV('h')+' ＝ '+HV('o')+' ⊙ <span class="hv" data-v="tc">tanh('+F.c+')</span>';
+  t += '<h3 class="sub-h">式'+(k===1?'':'<small>⊙ は要素ごとの積（アダマール積）。図の ⊙ と同じ</small>')+'</h3><div class="formula">'+eq+'</div>';
+  if(k===2) t += '<div class="box-note" style="border-left-color:'+C.O+'"><b>'+F.h+' ＝ '+F.o+' ⊙ tanh('+F.c+') で掛けているもの</b><ul class="lead-ul"><li>tanh('+F.c+')：記憶の中身（<span class="rg">−1〜1</span> に収めたもの）</li><li>'+F.o+'：その中身を、どれだけ出すか（<span class="rg">0〜1</span>）</li><li>要素ごとに掛ける：'+F.o+' の要素が 1 に近いと記憶をそのまま出し、0 に近いと出さない</li><li>'+F.c+' そのものは変わらない。出さなかった記憶も消えずに、次の時刻へ渡る</li></ul></div>';
+  if(k===2) t += '<p class="note-sm"><b>tanh を通す理由：</b>'+F.c+' は <span class="rg">−1〜1</span> を超える値もとるが、tanh を通すと '+F.h+' は <span class="rg">−1〜1</span> に収まる。tanh を通るのは下へ分かれた値だけで、'+F.c+' の線はそのまま次の時刻へ渡る。</p><div id="actgT">'+actGraph("tanh")+'</div>';
+  if(k===2) t += '<p class="note-sm"><b>かっこの中は RNN と同じ形</b>（RNN は '+F.h+' ＝ tanh('+F.x+'<i>W</i><sub>x</sub> ＋ '+F.hp+'<i>W</i><sub>h</sub> ＋ <i>b</i>)）。違いは2つ：重みが o 専用（右上の (o)）であること、tanh ではなく σ を使うこと。</p>';
+  if(k===2) t += '<p class="note-sm">σ はシグモイド関数。出力は必ず <span class="rg">0〜1</span> になるので、「開き具合」として使える。'+F.o+' の重みは学習で決まり、'+F.x+' と '+F.hp+' によって毎時刻値が変わる。</p>';
+  if(k===2) t += '<div class="box-note gold"><b>ゲートとは：</b>流れてくる値を、どれだけ通すかを調整する仕組み。<ul class="lead-ul"><li>σ で <span class="rg">0〜1</span> の値（開き具合）を作る</li><li>その値を、流れてくる値に要素ごとに掛ける（⊙）</li><li>0 なら通さない、1 ならそのまま通す</li></ul>図では <b style="color:'+C.O+'">橙の枠</b>（σ の箱と ⊙）が output ゲート。'+F.o+' は tanh('+F.c+') のうち、どれだけを '+F.h+' として出すかを決める。</div>';
+  if(k===2) t += '<div id="actg">'+actGraph("sig")+'</div>';
+  if(k===2||k===3){ var gk=k===2?'o':'f', gn=k===2?'o':'f'; t += '<div class="box-note"><b>'+F[gk]+' はパラメータではない。</b>毎時刻、'+F.x+' と '+F.hp+' から計算される 1×<i>H</i> の値で、要素ごとに別の値になる（今は '+cPrev.length+' 個）。学習で決まるパラメータは <i>W</i><sub>x</sub><sup>('+gn+')</sup>（<i>D</i>×<i>H</i>）、<i>W</i><sub>h</sub><sup>('+gn+')</sup>（<i>H</i>×<i>H</i>）、<i>b</i><sup>('+gn+')</sup>（1×<i>H</i>）。下の表のスライダーは、説明のために '+F[gk]+' の値を直接決めている。</div>'; }
+  if(k===4) t += '<div class="box-note gold"><b>'+F.c+' ＝ '+F.f+' ⊙ '+F.cp+' ＋ '+F.g+'：記憶の更新を2段で行う</b><ul class="lead-ul"><li>まず忘れる：'+F.f+' ⊙ '+F.cp+'。前の記憶の各要素に、残す割合 '+F.f+'（<span class="rg">0〜1</span>）を掛けて、要らない部分を減らす</li><li>次に足す：＋ '+F.g+'。今の語 '+F.x+' と '+F.hp+' から作った新しい情報 '+F.g+'（<span class="rg">−1〜1</span>）を、要素ごとに足す</li><li>要素ごとに、前の記憶を残して上乗せする（'+F.f+' が 1 に近い）ことも、前の記憶を消して新しい情報に入れ替える（'+F.f+' が 0 に近い）こともできる</li><li>'+F.f+' と '+F.g+' は同じ '+F.x+'・'+F.hp+' から計算するが、重みが別なので値も役割も別</li></ul></div>';
+  if(k===4) t += '<p class="note-sm">'+F.g+' はゲートではない。tanh を通すので <span class="rg">−1〜1</span> の値をとり、記憶に足す候補になる（英語では Candidate Memory と呼ぶ）。どれだけ足すかは⑥の input ゲート i で決める。</p>';
+  // 数値例
+  t += '<h3 class="sub-h">数値で確かめる<small>記憶セル '+F.c+' も出力 '+F.h+' も同じ <i>H</i> ＝ '+cPrev.length+' 次元の例（左の「02 モデル」で変えられる）</small></h3>';
+  if(k!==1) t += '<p class="note-sm"><i>H</i> ＝ '+cPrev.length+'（'+F.c+'・'+F.h+'・各ゲートとも '+cPrev.length+' 個の要素）。'+F.cp+' は②と同じ例の値。スライダーはゲートの値を直接決める（実際は '+F.x+' と '+F.hp+' と重みから計算される）。</p>';
+  t += '<div id="numtable">'+table(k+1)+'</div>';
+  if(k===2) t += '<div class="box-note" id="hcalc">'+hCalc()+'</div>';
+  if(k===4||k===5) t += '<div class="box-note gold" id="ccalc">'+cCalc()+'</div>';
+  // 問題点・まとめ
+  if(k===5){
+    t += '<h3 class="sub-h">完成した LSTM の部品</h3><table class="gt"><tr><th>部品</th><th>活性化</th><th>役割</th></tr>'
+      + '<tr><td>forget ゲート '+F.f+'</td><td>σ（<span class="rg">0〜1</span>）</td><td>前の記憶 '+F.cp+' をどれだけ残すか</td></tr>'
+      + '<tr><td>input ゲート '+F.i+'</td><td>σ（<span class="rg">0〜1</span>）</td><td>新しい情報 '+F.g+' をどれだけ足すか</td></tr>'
+      + '<tr><td>output ゲート '+F.o+'</td><td>σ（<span class="rg">0〜1</span>）</td><td>tanh('+F.c+') のうち、どれだけを '+F.h+' として出すか</td></tr>'
+      + '<tr><td>新しい情報 '+F.g+'</td><td>tanh（<span class="rg">−1〜1</span>）</td><td>記憶に足す候補（Candidate Memory。ゲートではない）</td></tr></table>';
+    t += '<div class="box-note gold"><b>まとめ：σ と tanh の役割</b><ul class="lead-ul"><li><b>ゲート（'+F.f+'・'+F.i+'・'+F.o+'）は σ だけで作る</b>：σ で <span class="rg">0〜1</span> の割合を作り、流れてくる値に ⊙ で掛けて、どれだけ通すかを決める</li><li>'+F.f+' は '+F.cp+' に、'+F.i+' は '+F.g+' に、'+F.o+' は tanh('+F.c+') に掛ける（残す量・足す量・出す量）</li><li><b>tanh はゲートではない</b>：中身（流れる値）を <span class="rg">−1〜1</span> で作る。'+F.g+' ＝ tanh(…) は記憶に足す中身、tanh('+F.c+') は記憶を収めてから出す値</li><li>まとめると、tanh で中身を作り、σ で作った割合を ⊙ で掛けて、どれだけ通すかを決める</li></ul></div>';
+    var Dd=TR.D, Hh=TR.H, Vv=TR.cor.V, nL=4*(Dd*Hh+Hh*Hh+Hh);
+    t += '<h3 class="sub-h">学習で決まる重みとバイアス<small>ゲートの値（'+F.f+'・'+F.i+'・'+F.o+'）と '+F.g+' は毎時刻計算する値で、学習するのはこの表の重みとバイアス</small></h3><table class="gt"><tr><th></th><th>'+F.x+' に掛ける重み</th><th>'+F.hp+' に掛ける重み</th><th>バイアス</th></tr>'
+      + '<tr><td>形</td><td><i>D</i>×<i>H</i></td><td><i>H</i>×<i>H</i></td><td>1×<i>H</i></td></tr>'
+      + '<tr><td><i class="cF">f</i></td><td><i>W</i><sub>x</sub><sup>(f)</sup></td><td><i>W</i><sub>h</sub><sup>(f)</sup></td><td><i>b</i><sup>(f)</sup></td></tr>' + '<tr><td><i class="cI">i</i></td><td><i>W</i><sub>x</sub><sup>(i)</sup></td><td><i>W</i><sub>h</sub><sup>(i)</sup></td><td><i>b</i><sup>(i)</sup></td></tr>' + '<tr><td><i class="cO">o</i></td><td><i>W</i><sub>x</sub><sup>(o)</sup></td><td><i>W</i><sub>h</sub><sup>(o)</sup></td><td><i>b</i><sup>(o)</sup></td></tr>' + '<tr><td><i class="cG">g</i></td><td><i>W</i><sub>x</sub><sup>(g)</sup></td><td><i>W</i><sub>h</sub><sup>(g)</sup></td><td><i>b</i><sup>(g)</sup></td></tr>' + '</table>';
+    t += '<p class="note-sm">教科書の実装では4組を横につなぎ、<i>W</i><sub>x</sub>（<i>D</i>×4<i>H</i>）・<i>W</i><sub>h</sub>（<i>H</i>×4<i>H</i>）・<i>b</i>（1×4<i>H</i>）の3つにまとめる。言語モデル全体では、このほかに Embedding の重み（<i>V</i>×<i>D</i>）と Affine の重み（<i>H</i>×<i>V</i>）・バイアス（1×<i>V</i>）も学習する。今の設定（<i>V</i> ＝ '+Vv+'、<i>D</i> ＝ '+Dd+'、<i>H</i> ＝ '+Hh+'）では LSTM '+nL+' 個 ＋ Embedding '+(Vv*Dd)+' 個 ＋ Affine '+(Hh*Vv+Vv)+' 個 ＝ '+(nL+Vv*Dd+Hh*Vv+Vv)+' 個で、⑧の学習ではこれをすべて更新する。</p>';
+    t += '<div class="box-note">4つとも同じ '+F.x+' と '+F.hp+' から計算するが、重みは4組あって別々。そのため重みの数は SimpleRNN の4倍になる。<br>例：<i>D</i> ＝ 100、<i>H</i> ＝ 32 のとき 4 ×（100 × 32 ＋ 32 × 32 ＋ 32）＝ 17,024 個。</div>';
+    t += '<div class="box-note gold">'+F.cp+' から '+F.c+' への道には、行列の積も tanh もない（'+F.f+' を掛けて足すだけ）。'+F.f+' が 1 に近い要素では、逆伝播の勾配がほとんど減らずに遠い時刻まで届く。これが SimpleRNN との違い。</div>';
+    t += '<div class="check"><b>確認：</b>前の記憶をそのまま保ち、今の語の情報は記憶に入れないようにしたい。'+F.f+' と '+F.i+' をそれぞれ 0・1 のどちらに近づければよいか。上のスライダーで確かめてから答えを開く。'
+      + '<details><summary>答え</summary><p>'+F.f+' を 1、'+F.i+' を 0 に近づける。'+F.c+' ＝ 1 ⊙ '+F.cp+' ＋ 0 ⊙ '+F.g+' ＝ '+F.cp+' となり、記憶がそのまま次の時刻へ渡る。</p></details></div>';
+  }
+  t += '</div></div>';
+  if(k===5){
+    t += '<h3 class="sub-h">同じ構造をパイプとバルブで示すと<small>バルブの数値は上のスライダーの値</small></h3><div id="pipe">'+figPipe()+'</div>';
+    t += '<p class="note-sm">記憶セル c は太い管（上の横線）を流れる。forget のバルブで一部を捨て、input のバルブで g を注ぐ。h へは管を分けて取り出し、tanh を通してから output のバルブで出す量を決める（c の管そのものは絞らない）。</p>';
+  }
+  return t;
+}
+
+
+/* ---------- ⑦ 勾配の流れ ---------- */
+var GR = {T:10, w:1.0, d:0.6, f1:0.95, f2:0.5};
+function fmtG(v){
+  if(v>=1000) return "> 1000";
+  if(v>=0.01) return v.toFixed(v>=10?0:2);
+  if(v<1e-12) return "≈ 0";
+  var e=Math.floor(Math.log10(v)), m=v/Math.pow(10,e);
+  return m.toFixed(1)+"×10<tspan dy=\"-6\" font-size=\"10\">"+String(e).replace("-","−")+"</tspan>";
+}
+function fmtGh(v){ return fmtG(v).replace('<tspan dy="-6" font-size="10">','<sup>').replace('</tspan>','</sup>'); }
+function figGrad(){
+  var T=GR.T, a=GR.w*GR.d, W=1080, L=90, R=1040, dx=(R-L)/T, s='';
+  var X=function(k){ return L+k*dx; };   // k = 0..T（時刻）
+  var showVal = T<=12;
+  s+='<svg viewBox="0 0 '+W+' 520" class="fig" role="img" aria-label="RNN と LSTM の記憶セルで、過去へ戻る勾配の大きさを比べる図">';
+  s+='<defs><marker id="arG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b07d12"/></marker></defs>';
+  // 共通：時刻の目盛り
+  for(var k=0;k<=T;k++){ if(T<=12 || k%5===0 || k===T) s+='<text x="'+X(k)+'" y="510" text-anchor="middle" font-size="16.2" fill="#627170">t＝'+k+'</text>'; }
+  s+='<text x="'+X(T)+'" y="22" text-anchor="end" font-size="16.2" fill="#b07d12" font-weight="700">ここで損失の勾配 ＝ 1</text>';
+  s+='<text x="'+X(0)+'" y="22" font-size="16.2" fill="#627170" font-weight="700">最初の単語 x₀ の時刻</text>';
+  // ---- RNN 行 ----
+  var y1=70;
+  s+='<text x="8" y="'+(y1+5)+'" font-size="18.8" font-weight="700" fill="#4d5b59">RNN</text><text x="8" y="'+(y1+24)+'" font-size="15" fill="#627170">h の経路</text>';
+  s+='<path d="M'+X(T)+','+(y1-24)+' H'+(X(0)+8)+'" stroke="#b07d12" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#arG)"/>';
+  for(k=0;k<=T;k++){
+    s+='<rect x="'+(X(k)-13)+'" y="'+(y1-12)+'" width="26" height="24" rx="4" fill="#eef3f0" stroke="#8a9592"/>';
+    if(k<T && T<=12) s+='<text x="'+((X(k)+X(k+1))/2)+'" y="'+(y1+4)+'" text-anchor="middle" font-size="15.6" fill="#4d5b59">×'+a.toFixed(2)+'</text>';
+  }
+  // RNN の棒
+  var base1=230;
+  s+='<line x1="'+(L-20)+'" y1="'+base1+'" x2="'+(R+20)+'" y2="'+base1+'" stroke="#c9d3cf"/>';
+  for(k=0;k<=T;k++){
+    var v=Math.pow(a,T-k), hgt=110*Math.min(v,1), col=v>1.0001?"#d1495b":"#8a9592";
+    s+='<rect x="'+(X(k)-9)+'" y="'+(base1-hgt)+'" width="18" height="'+Math.max(hgt,0.8)+'" fill="'+col+'"/>';
+    if(v>1.0001) s+='<text x="'+X(k)+'" y="'+(base1-114)+'" text-anchor="middle" font-size="15" fill="#d1495b">▲</text>';
+    if(showVal || k===0) s+='<text x="'+X(k)+'" y="'+(base1+16)+'" text-anchor="middle" font-size="15" fill="#4d5b59">'+fmtG(v)+'</text>';
+  }
+  // ---- LSTM 行 ----
+  var y2=290;
+  s+='<text x="8" y="'+(y2+5)+'" font-size="18.8" font-weight="700" fill="#b07d12">LSTM</text><text x="8" y="'+(y2+24)+'" font-size="15" fill="#627170">記憶セル c</text>';
+  s+='<path d="M'+(X(0)-16)+','+y2+' H'+(X(T)+16)+'" stroke="#c99a2e" stroke-width="7" opacity=".45"/>';
+  s+='<path d="M'+X(T)+','+(y2-24)+' H'+(X(0)+8)+'" stroke="#b07d12" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#arG)"/>';
+  for(k=0;k<T;k++){
+    var mx=(X(k)+X(k+1))/2;
+    s+='<circle cx="'+(mx-9)+'" cy="'+y2+'" r="9" fill="#fff" stroke="'+C.F+'" stroke-width="1.6"/><circle cx="'+(mx-9)+'" cy="'+y2+'" r="2.6" fill="'+C.F+'"/>';
+    s+='<circle cx="'+(mx+9)+'" cy="'+y2+'" r="9" fill="#fff" stroke="#4d5b59" stroke-width="1.6"/><text x="'+(mx+9)+'" y="'+(y2+4.5)+'" text-anchor="middle" font-size="16.2" fill="#4d5b59">+</text>';
+    if(T<=12) s+='<text x="'+(mx-9)+'" y="'+(y2+26)+'" text-anchor="middle" font-size="14.4" fill="'+C.F+'">f</text>';
+  }
+  for(k=0;k<=T;k++) s+='<circle cx="'+X(k)+'" cy="'+y2+'" r="3" fill="#c99a2e"/>';
+  var base2=470;
+  s+='<line x1="'+(L-20)+'" y1="'+base2+'" x2="'+(R+20)+'" y2="'+base2+'" stroke="#c9d3cf"/>';
+  for(k=0;k<=T;k++){
+    [[GR.f1,"#b07d12",-10],[GR.f2,"#e3c47e",10]].forEach(function(p){
+      var v=Math.pow(p[0],T-k), hgt=110*Math.min(v,1);
+      s+='<rect x="'+(X(k)+p[2]-8)+'" y="'+(base2-hgt)+'" width="16" height="'+Math.max(hgt,0.8)+'" fill="'+p[1]+'"/>';
+    });
+    if(k===0){
+      s+='<text x="'+(X(0)-6)+'" y="'+(base2+16)+'" text-anchor="end" font-size="15" fill="#b07d12">'+fmtG(Math.pow(GR.f1,T))+'</text>';
+      s+='<text x="'+(X(0)+6)+'" y="'+(base2+16)+'" font-size="15" fill="#c4962a">'+fmtG(Math.pow(GR.f2,T))+'</text>';
+    }
+  }
+  s+='<text x="'+(X(T)+4)+'" y="'+(base2-118)+'" text-anchor="end" font-size="15"><tspan fill="#b07d12">■ 要素1（f ＝ '+GR.f1.toFixed(2)+'）</tspan><tspan fill="#c4962a" dx="10">■ 要素2（f ＝ '+GR.f2.toFixed(2)+'）</tspan></text>';
+  s+='<text x="'+((X(0)+X(T))/2)+'" y="22" text-anchor="middle" font-size="15" fill="#627170">棒の高さ：各時刻に届く勾配の大きさ（1 を超えた分は ▲）</text>';
+  s+='</svg>';
+  return s;
+}
+function grSlider(key,label,min,max,step){
+  return '<label class="grs"><span>'+label+'</span><input type="range" data-gr="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+GR[key]+'"><output id="gro-'+key+'">'+(key==="T"?GR[key]:GR[key].toFixed(2))+'</output></label>';
+}
+function grMetrics(){
+  var a=GR.w*GR.d, T=GR.T, r=Math.pow(a,T);
+  return '<div><span>RNN：t＝0 に届く勾配</span><strong style="color:'+(r>1?'#d1495b':'#5f6f6c')+'">'+fmtGh(r)+'</strong></div>'
+    +'<div class="lm"><span>LSTM 要素1：t＝0 に届く勾配</span><strong>'+fmtGh(Math.pow(GR.f1,T))+'</strong></div>'
+    +'<div><span>LSTM 要素2：t＝0 に届く勾配</span><strong style="color:#c4962a">'+fmtGh(Math.pow(GR.f2,T))+'</strong></div>'
+    +'<div><span>RNN で1時刻ごとにかかる数</span><strong style="font-size:20px;color:var(--muted)">'+GR.w.toFixed(2)+' × '+GR.d.toFixed(2)+' ＝ '+a.toFixed(2)+'</strong></div>';
+}
+function grPage(){
+  var t='';
+  t+='<h2 class="tab-title">⑦ 勾配の流れ：なぜ LSTM は遠くまで勾配が届くか</h2>';
+  t+='<p class="tab-lead">学習では、損失の勾配を今の時刻から過去へ流す（BPTT：時間方向の誤差逆伝播）。1時刻さかのぼるたびに勾配に何がかけられるかを、RNN の '+F.h+' の経路と、LSTM の記憶セル '+F.c+' の経路で比べる。</p>';
+  t+='<p class="goal"><b>確かめること：</b>RNN は毎時刻「同じ重み <i>W</i><sub>h</sub> の行列の積」と tanh の微分がかかり、さかのぼるほど勾配が小さく（または大きく）なる。記憶セル c は「＋」と「'+F.f+' との要素ごとの積」だけを通るので、'+F.f+' が 1 に近い要素は勾配が小さくなりにくい。</p>';
+  t+='<div class="grbar">'+grSlider("T","さかのぼる時刻数 T",5,30,1)+'</div>';
+  t+='<div class="metric-row" id="grm">'+grMetrics()+'</div>';
+  t+='<div id="grfig" class="figbox">'+figGrad()+'</div>';
+  t+='<div class="two-eq"><div>';
+  t+='<h3 class="sub-h">RNN：1時刻戻るたびにかかる数</h3>';
+  t+='<div class="grbar">'+grSlider("w","<i>W</i><sub>h</sub> の大きさ",0.5,2,0.05)+grSlider("d","tanh の微分 1−<i>h</i>²",0.1,1,0.05)+'</div>';
+  t+='<div class="box-note">'+F.h+' ＝ tanh('+F.hp+'<i>W</i><sub>h</sub> ＋ …) を逆にたどると、勾配には毎回 tanh の微分（1−<i>h</i>²、<span class="rg">0〜1</span>）と <i>W</i><sub>h</sub> がかかる。<b>どの時刻も同じ <i>W</i><sub>h</sub></b> なので、同じ数を T 回かけることになる。1 より小さければ指数的に小さくなり（<b>勾配消失</b>）、1 より大きければ指数的に大きくなる（<b>勾配爆発</b>）。</div>';
+  t+='</div><div>';
+  t+='<h3 class="sub-h">LSTM：記憶セル c を逆にたどる</h3>';
+  t+='<div class="grbar">'+grSlider("f1","要素1 の forget ゲート f",0,1,0.01)+grSlider("f2","要素2 の forget ゲート f",0,1,0.01)+'</div>';
+  t+='<div class="box-note">'+F.c+' ＝ '+F.f+' ⊙ '+F.cp+' ＋ '+F.i+' ⊙ '+F.g+' を逆にたどると、「＋」は勾配をそのまま流し、「⊙」では '+F.f+' が<b>要素ごとに</b>かかるだけ（行列の積ではない）。'+F.f+' は時刻ごとに入力から決まる値で、学習で「残す要素は 1 に近く」できる。</div>';
+  t+='</div></div>';
+  t+='<div class="box-note red"><b>注意：LSTM でも勾配が必ず届くわけではない。</b>'+F.f+' が小さい要素（要素2）は、RNN と同じように勾配が小さくなる。「勾配消失が起きない」ではなく「起きにくい」と言うのが正確。また、この図は記憶セル c の経路だけを見ている（LSTM にも h を通る経路はある）。</div>';
+  t+='<div class="box-note gold"><b>この図の単純化：</b>要素1つずつの数（スカラー）で計算している。本当の <i>W</i><sub>h</sub> は行列で、くり返しかけたときに大きくなるか小さくなるかは、<i>W</i><sub>h</sub> の特異値の最大値が 1 より大きいか小さいかが目安になる。'+F.f+' も実際は時刻ごとに違う値になる（ここでは全時刻同じ値にしている）。</div>';
+  t+='<div class="box-note">勾配爆発には、勾配の長さが決めた値を超えたら縮める<b>勾配クリッピング</b>で対処する。⑧の学習では、LSTM と RNN の両方で使う。</div>';
+  t+='<div class="check"><b>確認：</b>T ＝ 20 のとき、RNN で1時刻ごとにかかる数が 0.6 の場合と、LSTM の記憶セルで '+F.f+' ＝ 0.95 の要素の場合、t＝0 に届く勾配はそれぞれ約いくつか。<details><summary>答え</summary><p>RNN は 0.6<sup>20</sup> ≈ 3.7×10<sup>−5</sup>（ほぼ届かない）。LSTM は 0.95<sup>20</sup> ≈ 0.36（約3分の1が届く）。同じ「かけ算のくり返し」でも、1 に近い数なら遠くまで届く。LSTM は、残したい要素の '+F.f+' を 1 に近づけるように学習できる。</p></details></div>';
+  return t;
+}
+function grUpdate(){
+  document.getElementById("grfig").innerHTML=figGrad();
+  document.getElementById("grm").innerHTML=grMetrics();
+}
+
+/* ---------- ⓪ 目標：何を入れて何が出るか ---------- */
+var GL = {t:0};
+function gtxt(x,y,str,o){ o=o||{}; return '<text x="'+x+'" y="'+y+'" text-anchor="'+(o.anchor||'middle')+'" font-size="'+(o.size||13)+'"'+(o.bold?' font-weight="700"':'')+' fill="'+(o.fill||'#202b2d')+'">'+str+'</text>'; }
+function garrow(x1,y,x2,col){ return '<line x1="'+x1+'" y1="'+y+'" x2="'+(x2-12)+'" y2="'+y+'" stroke="'+col+'" stroke-width="3"/><path d="M'+(x2-14)+','+(y-8)+' L'+x2+','+y+' L'+(x2-14)+','+(y+8)+' z" fill="'+col+'"/>'; }
+function figGoal(){
+  var W=TR.cor.words, Cc=TR.cor.corpus, T=Cc.length-1, V=TR.cor.V, t=Math.min(GL.t,T-1), stp=TR.F.lstm.steps[t], s='';
+  var teal="#087d79", blue="#5b8fbf", red="#6f4aa8";
+  s+='<svg class="fig" viewBox="0 0 1120 250" role="img" aria-label="LSTM 言語モデル：それまでの単語から次の語の確率を出す">';
+  s+='<rect x="8" y="30" width="400" height="160" rx="10" fill="#fff" stroke="#9aa8a4" stroke-width="1.5"/>';
+  s+='<rect x="24" y="16" width="190" height="28" rx="14" fill="'+teal+'"/>'+gtxt(119,35,"入力：それまでの単語",{size:14,bold:true,fill:"#fff"});
+  var gs=Math.min(55,376/T), gw=gs-5, bx=function(i){ return 22+i*gs; };
+  for(var i=0;i<T;i++){
+    var used=i<=t, w=W[Cc[i]];
+    s+='<g data-gt="'+i+'" style="cursor:pointer" opacity="'+(used?1:0.25)+'">';
+    s+=gtxt(bx(i)+gw/2,82,gs<45?String(i):'時刻 '+i,{size:10.5,fill:"#627170"});
+    s+='<rect x="'+bx(i)+'" y="90" width="'+gw+'" height="34" rx="6" fill="'+(i===t?"#e5f3ef":"#f7f9f7")+'" stroke="'+teal+'" stroke-width="'+(i===t?2.4:1.3)+'"/>'+gtxt(bx(i)+gw/2,112,esc(w),{size:Math.min(13,(gw-4)/Math.max(1,w.length)*1.5),bold:true,fill:teal});
+    if(i<T-1) s+='<line x1="'+(bx(i)+gw)+'" y1="107" x2="'+(bx(i)+gs)+'" y2="107" stroke="#9aa8a4" stroke-width="1.5"/>';
+    s+='</g>';
+  }
+  s+=gtxt(208,160,'時刻 '+t+' までの '+(t+1)+' 語を、順に読む',{size:13,fill:"#627170",bold:true});
+  s+=garrow(410,110,452,teal);
+  s+='<rect x="456" y="40" width="200" height="140" rx="14" fill="#4b2f7a" stroke="#36205a" stroke-width="3"/>';
+  s+='<rect x="466" y="50" width="180" height="120" rx="10" fill="none" stroke="#c9b8e6" stroke-width="1.2" stroke-dasharray="4 4"/>';
+  s+=gtxt(556,108,"LSTM",{size:34,bold:true,fill:"#fff"});
+  s+=gtxt(556,135,"h と記憶セル c を",{size:12.5,fill:"#ece5f6"})+gtxt(556,153,"次の時刻へ渡す（①〜⑥）",{size:12.5,fill:"#ece5f6"});
+  s+=garrow(658,110,700,blue);
+  s+='<rect x="704" y="30" width="408" height="160" rx="10" fill="#fff" stroke="#9aa8a4" stroke-width="1.5"/>';
+  s+='<rect x="718" y="16" width="300" height="28" rx="14" fill="'+blue+'"/>'+gtxt(868,35,"出力：次の語の確率",{size:14,bold:true,fill:"#fff"});
+  var order=stp.probs.map(function(p,k){return [p,k];}).sort(function(a,b){return b[0]-a[0];}).slice(0,4);
+  order.forEach(function(pk,r){
+    var p=pk[0], k=pk[1], y=62+r*30, ans=k===stp.target, top=r===0;
+    s+=gtxt(800,y+16,esc(W[k]),{anchor:"end",size:14,bold:true,fill:ans?red:"#202b2d"});
+    s+='<rect x="808" y="'+y+'" width="'+Math.max(2,p*200)+'" height="22" rx="3" fill="'+(top?red:"#9aa8a4")+'" stroke="'+(ans?"#202b2d":"none")+'" stroke-width="2"/>';
+    s+=gtxt(816+p*200,y+16,(p*100).toFixed(1)+'%'+(ans?'（正解）':''),{anchor:"start",size:13,bold:true,fill:ans?red:"#202b2d"});
+  });
+  s+=gtxt(1100,186,'上位4語。'+V+'語の合計は 100%',{anchor:"end",size:11.5,fill:"#627170"});
+  var ctx=Cc.slice(0,t+1).map(function(id){return esc(W[id]);}).join(" ");
+  s+='<text x="908" y="218" font-size="14" text-anchor="middle" fill="#202b2d" font-family="Times New Roman,serif">P( w | '+ctx+' )</text>';
+  s+=gtxt(908,238,"w：次の語の候補。| の右：それまでの単語（条件）",{size:11.5,fill:"#627170"});
+  return s+'</svg>';
+}
+function goalNote(){
+  var W=TR.cor.words, V=TR.cor.V, t=Math.min(GL.t,TR.cor.corpus.length-2), stp=TR.F.lstm.steps[t];
+  return TR.epoch===0
+    ? '今は<b>学習前</b>なので、'+V+'語の確率はどれも同じくらい（どれも同じなら 1/'+V+' ≈ '+Math.round(100/V)+'%）。左の「03 学習」で学習すると、正解「'+esc(W[stp.target])+'」の確率が上がる。左の入力の単語を押すと、読む単語の数が変わる。'
+    : '重みを '+TR.epoch+' 回更新したあとの確率。正解「'+esc(W[stp.target])+'」は '+(stp.probs[stp.target]*100).toFixed(1)+'%。左の入力の単語を押すと、読む単語の数が変わる。';
+}
+function figMap(){ // 全体図：時刻 × 4つの層（RNN デモ①の全体図の LSTM 版）
+  var W=TR.cor.words, Cc=TR.cor.corpus, T=Cc.length-1, V=TR.cor.V, sel=Math.min(GL.t,T-1), F_=TR.F.lstm;
+  var P="#6f4aa8", PF="#ece5f6", GRY="#8a9592", INK="#4d5b59", teal="#087d79";
+  var x0=170, cw=(1110-x0)/T, bw=Math.min(112,cw-36), cx=function(i){ return x0+i*cw+cw/2; };
+  var yT=34, yB=178, hh=100, yS=262, yA=322, yL=384, hL=64, yE=488, yW=548, bh=36;
+  var s='<svg class="fig" viewBox="0 0 1120 650" role="img" aria-label="全体図：時刻と4つの層">';
+  s+='<defs><marker id="arM" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="'+INK+'"/></marker><marker id="arC" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="'+C.CC+'"/></marker></defs>';
+  // 左の層の名前
+  var rowsL=[[yT+6,"正解 ts","",P],[yB-hh/2,"出力",V+"語の確率",INK],[yS+bh/2,"Softmax","スコア → 確率",INK],[yA+bh/2,"Affine","h → "+V+"語のスコア",INK],[yL+hL/2,"LSTM","x と前の h・c → h・c",P],[yE+bh/2,"Embedding","単語 ID → x",INK],[yW+bh/2,"入力 xs","",teal]];
+  rowsL.forEach(function(r){ s+=gtxt(12,r[0]+(r[2]?-2:6),r[1],{anchor:"start",size:20,bold:true,fill:r[3]}); if(r[2]) s+=gtxt(12,r[0]+22,r[2],{anchor:"start",size:15,fill:"#627170"}); });
+  var box=function(x,y,w,h,fill,stroke,sw){ return '<rect x="'+(x-w/2)+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(sw||1.5)+'"/>'; };
+  var up=function(x,y1,y2){ return '<line x1="'+x+'" y1="'+y1+'" x2="'+x+'" y2="'+(y2+2)+'" stroke="'+INK+'" stroke-width="2" marker-end="url(#arM)"/>'; };
+  var hz='';
+  for(var i=0;i<T;i++){
+    var st=F_.steps[i], on=i===sel, x=cx(i), tg=st.target;
+    s+='<g data-gt="'+i+'" style="cursor:pointer">';
+    s+='<rect x="'+(x-cw/2+3)+'" y="8" width="'+(cw-6)+'" height="'+(yW+bh+8)+'" rx="8" fill="'+(on?"#e5f3ef":"transparent")+'" opacity=".8"/>';
+    s+='<g opacity="'+(on?1:0.5)+'">';
+    s+=gtxt(x,yT+6,esc(W[tg]),{size:20,bold:true,fill:P});
+    // 確率の棒（紫が正解の語）
+    var w1=(bw-4)/V, xl=x-bw/2+2;
+    s+='<path d="M'+(xl-3)+','+(yB-hh-6)+' V'+yB+' H'+(x+bw/2+2)+'" fill="none" stroke="#202b2d" stroke-width="1.2"/>';
+    st.probs.forEach(function(pv,k){ var hgt=Math.max(1,pv*hh), ans=k===tg; s+='<rect x="'+(xl+k*w1+0.5)+'" y="'+(yB-hgt)+'" width="'+Math.max(1,w1-2)+'" height="'+hgt+'" fill="'+(ans?P:"#c9d1ce")+'"><title>'+esc(W[k])+'：'+(pv*100).toFixed(1)+'%</title></rect>'; });
+    s+=gtxt(x,yB+20,'正解 '+(st.probs[tg]*100).toFixed(0)+'%',{size:15,bold:true,fill:P});
+    // 層の箱
+    s+=box(x,yS,bw,bh,"#f1f3f2",GRY)+gtxt(x,yS+25,"Softmax",{size:15,fill:INK});
+    s+=box(x,yA,bw,bh,"#f1f3f2",GRY)+gtxt(x,yA+25,"Affine",{size:15,fill:INK});
+    s+=box(x,yL,bw,hL,on?P:PF,P,on?2.6:1.5)+gtxt(x,yL+40,"LSTM",{size:20,bold:true,fill:on?"#fff":P});
+    s+=box(x,yE,bw,bh,"#f1f3f2",GRY)+gtxt(x,yE+25,"Embedding",{size:15,fill:INK});
+    // 下から上への矢印
+    s+=up(x,yW,yE+bh)+up(x,yE,yL+hL)+up(x,yL,yA+bh)+up(x,yA,yS+bh)+up(x,yS,yB+28);
+    s+='</g>';
+    // 入力の単語
+    s+=box(x,yW,bw,bh+6,on?teal:"#fff",teal,1.8)+gtxt(x,yW+16,'時刻 '+i,{size:12,fill:on?"#e5f3ef":"#627170"})+gtxt(x,yW+36,esc(W[Cc[i]]),{size:17,bold:true,fill:on?"#fff":teal});
+    s+='</g>';
+    // 横のつながり：c（金）と h（灰）を次の時刻へ
+    var yc=yL+18, yh=yL+hL-18, xa=x+bw/2, xb=(i<T-1)?cx(i+1)-bw/2:x+bw/2+22;
+    var op=(on||i+1===sel)?1:0.5;
+    hz+='<g opacity="'+op+'"><line x1="'+xa+'" y1="'+yc+'" x2="'+(xb-1)+'" y2="'+yc+'" stroke="'+C.CC+'" stroke-width="3" marker-end="url(#arC)"/><line x1="'+xa+'" y1="'+yh+'" x2="'+(xb-1)+'" y2="'+yh+'" stroke="'+INK+'" stroke-width="2.2" marker-end="url(#arM)"/>';
+    if(i<T-1 && cw-bw>=20){ hz+='<text x="'+(xa+3)+'" y="'+(yc-7)+'" text-anchor="start" font-size="17" font-style="italic" font-family="Times New Roman,serif" fill="'+C.CC+'">c</text><text x="'+(xa+3)+'" y="'+(yh+19)+'" text-anchor="start" font-size="17" font-style="italic" font-family="Times New Roman,serif" fill="'+INK+'">h</text>'; }
+    hz+='</g>';
+  }
+  s+=hz;
+  // 選んだ時刻の値（x・h・c）
+  var st=F_.steps[sel], vx=function(a){ return '('+a.map(function(v){ return v.toFixed(2); }).join(', ')+')'; };
+  s+='<text x="'+x0+'" y="636" font-size="17" fill="#202b2d">時刻 '+sel+'：<tspan font-style="italic" font-family="Times New Roman,serif">x</tspan> ＝ '+vx(st.x)+'　<tspan font-style="italic" font-family="Times New Roman,serif">h</tspan> ＝ '+vx(st.h)+'　<tspan fill="'+C.CC+'"><tspan font-style="italic" font-family="Times New Roman,serif">c</tspan> ＝ '+vx(st.c)+'</tspan></text>';
+  return s+'</svg>';
+}
+function goalPage(){
+  var t='';
+  t+='<h2 class="tab-title">⓪ 何を入れて何が出るか：LSTM 言語モデルの目標</h2>';
+  t+='<p class="tab-lead">RNN と同じく、LSTM の言語モデルも「それまでの単語」を1語ずつ読み、「次の語の確率」を出す。入れるもの・出るものは RNN と同じで、違うのは中のしくみ（①〜⑥で順に見る）。</p>';
+  t+='<p class="goal"><b>確かめること：</b>入力は単語の列、出力は語彙の全単語の確率（合計 100%）。RNN レイヤを LSTM レイヤに置き換えても、モデルの入力と出力は変わらない。</p>';
+  t+='<h3 class="sub-h">目標：それまでの単語から、次の語の確率を出す<small>例文：'+esc(PRESETS[TR.preset][1])+'（左の「01 例文」で変えられる）</small></h3>';
+  t+='<div class="scroll" id="goalfig">'+figGoal()+'</div>';
+  t+='<p class="note-sm" id="goalnote">'+goalNote()+'</p>';
+  t+='<h3 class="sub-h">全体図：時刻 × 4つの層<small>LSTM の言語モデルは Embedding → LSTM → Affine → Softmax。LSTM は横に <span class="cC">c</span> と h の2本を次の時刻へ渡す。列を押すと時刻が変わる</small></h3><div class="scroll" id="mapfig">'+figMap()+'</div>';
+  t+='<div class="box-note">学習データも RNN と同じ。文を単語 ID の列にし、1語ずらすと「入力 xs」と「正解 ts」の組ができる（例：you → say、say → goodbye、…）。</div>';
+  t+='<div class="box-note gold"><b>なぜ LSTM が必要か：</b>RNN は文が長くなると、遠い過去の単語の情報が学習で伝わりにくくなる（勾配消失）。LSTM は、h のほかに記憶セル c という専用の線を持ち、遠くまで情報と勾配を届けやすくする。①から、その中身を1つずつ組み立てる。</div>';
+  return t;
+}
+
+function trBind(){
+  document.getElementById("go").addEventListener("click",function(){ TR.running=!TR.running; if(TR.running) trLoop(); else trUpdate(); });
+  document.getElementById("s1").addEventListener("click",function(){ TR.running=false; trTrain(1); trUpdate(); });
+  document.getElementById("s100").addEventListener("click",function(){ TR.running=false; trTrain(100); trUpdate(); });
+  document.getElementById("rst").addEventListener("click",function(){ trReset(); trUpdate(); });
+  ["lstm","rnn"].forEach(function(k){ document.getElementById("sh-"+k).addEventListener("click",function(){ TR.show=k; trUpdate(); }); });
+  trUpdate();
+}
+/* ---------- 左の列 ---------- */
+function sbCorpus(){
+  var W=TR.cor.words, C=TR.cor.corpus, T=C.length-1;
+  document.getElementById("sb-vocab").innerHTML = W.map(function(w,i){ return '<span><b>'+i+'</b>'+esc(w)+'</span>'; }).join('');
+  document.getElementById("sb-corpus").innerHTML = '語彙数 V ＝ '+TR.cor.V+'。入力 xs は最後の語を除く '+T+' 語、正解 ts は1語ずらした '+T+' 語。';
+}
+function sbUpdate(){
+  document.getElementById("sb-ep").textContent = TR.epoch;
+  document.getElementById("sb-ppl").innerHTML = '<span style="color:#6f4aa8">'+TR.F.lstm.perplexity.toFixed(2)+'</span> ／ <span style="color:#5f6f6c">'+TR.F.rnn.perplexity.toFixed(2)+'</span>';
+  document.getElementById("sb-go").textContent = TR.running ? "停止" : "連続学習";
+}
+document.getElementById("sb-preset").innerHTML = PRESETS.map(function(p,i){ return '<option value="'+i+'">'+esc(p[0])+'</option>'; }).join('');
+document.getElementById("sb-preset").addEventListener("change", function(e){ TR.preset=+e.target.value; GL.t=0; trReset(); sbCorpus(); render(); });
+document.getElementById("sb-d").addEventListener("change", function(e){ TR.D=+e.target.value; trReset(); render(); });
+document.getElementById("sb-h").addEventListener("change", function(e){ TR.H=+e.target.value; setExampleH(TR.H); trReset(); render(); });
+document.getElementById("sb-reset").addEventListener("click", function(){ trReset(); render(); });
+document.getElementById("sb-rate").addEventListener("input", function(e){ TR.lr=+e.target.value; document.getElementById("sb-rate-v").textContent=TR.lr.toFixed(2); });
+document.getElementById("sb-s1").addEventListener("click", function(){ TR.running=false; trTrain(1); trUpdate(); });
+document.getElementById("sb-s100").addEventListener("click", function(){ TR.running=false; trTrain(100); trUpdate(); });
+document.getElementById("sb-go").addEventListener("click", function(){ TR.running=!TR.running; if(TR.running) trLoop(); else trUpdate(); });
+setExampleH(TR.H);
+trReset();
+sbCorpus();
+/* ---------- 画面 ---------- */
+var routeEl = document.getElementById("route"), view = document.getElementById("view");
+function renderRoute(){
+  routeEl.innerHTML = [GOALSTEP].concat(STEPS).map(function(s,k0){ var k=k0-1;
+    return '<button type="button" data-k="'+k+'" aria-current="'+(k===cur)+'" class="'+(visited[k]?'visited':'')+'" title="'+esc(s.what+'：'+s.small)+'"><span class="lesson">'+s.lesson+'</span><span class="what">'+esc(s.what)+'</span><small>'+esc(s.small)+'</small></button>';
+  }).join("");
+}
+function render(){
+  visited[cur] = true;
+  renderRoute();
+    view.innerHTML = page(cur);
+  if(cur===7) trBind();
+  sbUpdate();
+  document.getElementById("prev").disabled = cur===-1;
+  var nx = document.getElementById("next");
+  nx.disabled = cur===STEPS.length-1;
+}
+routeEl.addEventListener("click", function(e){
+  var b = e.target.closest("button[data-k]"); if(!b) return;
+  cur = +b.dataset.k; render();
+});
+document.getElementById("prev").addEventListener("click", function(){ if(cur>-1){ cur--; render(); window.scrollTo(0,0);} });
+document.getElementById("next").addEventListener("click", function(){ if(cur<STEPS.length-1){ cur++; render(); window.scrollTo(0,0);} });
+/* 式の記号にマウスを乗せると、図の同じ記号を動く赤い破線で囲む */
+function hlClear(){ Array.prototype.forEach.call(view.querySelectorAll(".hlbox"),function(r){ r.remove(); }); }
+view.addEventListener("click", function(e){
+  var g = e.target.closest && e.target.closest("[data-gt]"); if(!g) return;
+  GL.t = +g.dataset.gt; var gf=document.getElementById("goalfig"); if(gf){ gf.innerHTML = figGoal(); document.getElementById("goalnote").innerHTML = goalNote(); } var mf=document.getElementById("mapfig"); if(mf) mf.innerHTML = figMap();
+});
+view.addEventListener("mouseover", function(e){
+  var sp = e.target.closest && e.target.closest(".hv"); if(!sp) return;
+  hlClear(); var key = sp.dataset.v, svg = view.querySelector(".cellfig svg.fig"); if(!svg) return;
+  Array.prototype.forEach.call(svg.querySelectorAll('[data-v="'+key+'"]'), function(el){
+    if(el.closest(".old") && el.closest(".old")!==el && 0) return;
+    var b = el.getBBox(), pad = 6, r = document.createElementNS("http://www.w3.org/2000/svg","rect");
+    r.setAttribute("class","hlbox"); r.setAttribute("x",b.x-pad); r.setAttribute("y",b.y-pad); r.setAttribute("width",b.width+2*pad); r.setAttribute("height",b.height+2*pad); r.setAttribute("rx",6);
+    svg.appendChild(r);
+  });
+});
+view.addEventListener("mouseout", function(e){ var sp = e.target.closest && e.target.closest(".hv"); if(sp && !sp.contains(e.relatedTarget)) hlClear(); });
+view.addEventListener("input", function(e){
+  var el = e.target;
+  if(el.dataset && el.dataset.gr){ var k=el.dataset.gr; GR[k]=parseFloat(el.value); document.getElementById("gro-"+k).textContent = k==="T"?GR[k]:GR[k].toFixed(2); grUpdate(); return; }
+  if(!el.dataset || !el.dataset.gate) return;
+  st[el.dataset.gate][+el.dataset.j] = parseFloat(el.value); ST4[el.dataset.gate][+el.dataset.j] = parseFloat(el.value);
+  document.getElementById("gv-"+el.dataset.gate+el.dataset.j).textContent = parseFloat(el.value).toFixed(2);
+  var r = calc(cur+1);
+  for(var j=0;j<cPrev.length;j++){
+    document.getElementById("rc"+j).innerHTML = barCell(r.c[j],"#c99a2e");
+    document.getElementById("rt"+j).innerHTML = barCell(r.th[j],"#9aa8a4",1);
+    document.getElementById("rh"+j).innerHTML = barCell(r.h[j],"#3c9b8f",1);
+  }
+  var pp = document.getElementById("pipe"); if(pp) pp.innerHTML = figPipe();
+  var hc = document.getElementById("hcalc"); if(hc) hc.innerHTML = hCalc();
+  var cc = document.getElementById("ccalc"); if(cc) cc.innerHTML = cCalc();
+  var ag = document.getElementById("actg"); if(ag && cur===2) ag.innerHTML = actGraph("sig");
+});
+render();
+})();
+</script>
+</body>
+</html>
