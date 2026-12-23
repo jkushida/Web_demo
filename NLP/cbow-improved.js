@@ -102,15 +102,11 @@
   function renderEmbedding() {
     const sample = state.data.samples[sampleIndex], [left, right] = sample.contexts;
     const v = state.data.words.length, h = state.h;
-    const onehots = sample.contexts.map(id => Array.from({ length: v }, (_, i) => Number(id === i)));
     $("embedding-matrix").innerHTML = table(["語（ID）", ...Array.from({ length: h }, (_, i) => `成分${i + 1}`)], state.ns.input.map((values, id) => `<tr class="${id === left ? "left-row" : ""} ${id === right ? "right-row" : ""}"><th scope="row">${word(id)} (${id})</th>${values.map(x => `<td>${fmt(x)}</td>`).join("")}</tr>`));
-    const dense = Array.from({ length: h }, (_, j) => onehots.reduce((sum, x) => sum + x.reduce((value, hot, id) => value + hot * state.ns.input[id][j], 0), 0) / 2);
     const lookup = C.hidden(state.ns, sample.contexts);
-    const difference = Math.max(...dense.map((x, j) => Math.abs(x - lookup[j])));
     $("matmul-figure").innerHTML = matmulFigure(sample.contexts, state.ns.input, lookup);
     $("matmul-code").innerHTML = `<ul class="calc"><li><code>h₀ = c₀ W_in</code>，<code>h₁ = c₁ W_in</code></li><li>長さ${v}のone-hotを2本作り、W_in の全${v}行と掛ける。</li><li>掛け算 2 × V × H ＝ <b>${2 * v * h}回</b></li></ul>`;
     $("embedding-code").innerHTML = `<ul class="calc"><li><code class="left">h₀ = W_in[${left}]</code>，<code class="right">h₁ = W_in[${right}]</code></li><li>one-hotは作らず、単語IDの行だけを読む。</li><li>掛け算 <b>0回</b>（読み出す値は 2 × H ＝ ${2 * h}個）</li></ul>`;
-    $("hidden-equality").innerHTML = `どちらの方法でも h は同じ値になる（この例での差の最大値：<b>${difference.toExponential(1)}</b>）。平均 h = (h₀ + h₁) / 2 の計算は共通。`;
     $("matrix-details").hidden = v <= MAX_ROWS && h <= MAX_COLS;
   }
   function renderSampling() {
