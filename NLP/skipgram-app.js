@@ -351,7 +351,23 @@ function renderNetwork() {
   const inTop = colMid - (v - 1) * row / 2;
   const hiddenTop = colMid - (h - 1) * row / 2;
   const colBottom = Math.max(outBottom, hiddenTop + (h - 1) * row);
-  const height = colBottom + 170;
+  // 損失の下に置く説明。図の右端に収まらないときは、文字を小さくせずに改行する
+  const noteSize = 20, noteStep = 28, noteX = 660, noteMax = 585;
+  const notes = [{value:"教師は左右のワンホット 2 つ。出力の分布は左右で共通",color:"#53635e"},{value:"→ 学習が進むと、周辺に出た語の割合に近づく",color:"#53635e"}];
+  {
+    const widthOf = (t) => [...t].reduce((sum,c) => sum + (c.charCodeAt(0) < 256 ? 0.6 : 1), 0) * noteSize;
+    const tg = s.targets[s.selected], cnt = new Map(); let tot = 0;
+    s.targets.forEach((t,k) => { if (t === tg) s.contexts[k].forEach((c) => { cnt.set(c,(cnt.get(c)||0)+1); tot++; }); });
+    const items = [...cnt.entries()].sort((a,b) => b[1]-a[1]).slice(0,4).map(([c,n]) => `${s.vocab[c]} ${fmt(n/tot,2)}`);
+    let current = `「${s.vocab[tg]}」の周辺：`;
+    items.forEach((item,i) => {
+      const piece = item + (i < items.length-1 ? "、" : cnt.size > 4 ? " …" : "");
+      if (i && widthOf(current + piece) > noteMax) { notes.push({value:current,color:"#087d79"}); current = "　" + piece; }
+      else current += piece;
+    });
+    notes.push({value:current,color:"#087d79"});
+  }
+  const height = Math.max(colBottom + 100, outBottom + 88 + notes.length*noteStep + 14);
   const svg = $("network-svg");
   svg.setAttribute("viewBox", `0 0 1260 ${height}`);
   let parts = [];
@@ -431,12 +447,7 @@ function renderNetwork() {
   });
   text(540,hiddenTop+h*row+15,`中間層 h（1 × ${h}）`,17,"#b85c00");text(540,hiddenTop+h*row+38,"ターゲットの",14,"#b85c00");text(540,hiddenTop+h*row+57,"分散表現そのもの",14,"#b85c00");
   parts.push(`<g class="net-node" data-node="loss" tabindex="0" role="button" aria-label="損失の計算式">`);text(1040,blocks[1].top+blockH+34+54,`損失 = 左 ${fmt(s.lossLeft,3)} + 右 ${fmt(s.lossRight,3)} = ${fmt(s.sampleLoss,4)}`,18,"#bb405f");parts.push("</g>");
-  { const y0 = blocks[1].top+blockH+34+54; const tg = s.targets[s.selected]; const cnt = new Map(); let tot = 0;
-    s.targets.forEach((t,k) => { if (t === tg) s.contexts[k].forEach((c) => { cnt.set(c,(cnt.get(c)||0)+1); tot++; }); });
-    const dist = [...cnt.entries()].sort((a,b) => b[1]-a[1]).slice(0,4).map(([c,n]) => `${s.vocab[c]} ${fmt(n/tot,2)}`).join("、") + (cnt.size > 4 ? " …" : "");
-    text(1040,y0+26,"教師は左右のワンホット 2 つ。出力の分布は左右で共通",13,"#53635e");
-    text(1040,y0+46,"→ 学習が進むと、周辺に出た語の割合に近づく",13,"#53635e");
-    text(1040,y0+66,`「${s.vocab[tg]}」の周辺：${dist}`,13,"#087d79"); }
+  notes.forEach((n,i) => text(noteX,blocks[1].top+blockH+88+(i+1)*noteStep,n.value,noteSize,n.color,"start"));
   svg.innerHTML = parts.join("");
   refreshNetTip();
 }
