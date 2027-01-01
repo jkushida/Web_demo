@@ -315,7 +315,7 @@ function lineN(d, cls){ return '<path class="ln'+(cls?' '+cls:'')+'" d="'+d+'"/>
 function vkey(b,s){ return b+(s==='t−1'?'p':''); }
 function vlab(x,y,b,s,extra){ return '<text x="'+x+'" y="'+y+'" class="v" data-v="'+vkey(b,s)+'"'+(extra||'')+'>'+b+(s?'<tspan font-size="26" dy="9">'+s+'</tspan>':'')+'</text>'; }
 function node(x,y,sym,col,cls){ return '<g class="'+(cls||'')+'"><circle cx="'+x+'" cy="'+y+'" r="18" fill="#fff" stroke="'+col+'" stroke-width="2.6"/>'+(sym==="x"?'<circle cx="'+x+'" cy="'+y+'" r="4.5" fill="#202b2d"/>':'<text x="'+x+'" y="'+(y+8)+'" text-anchor="middle" font-size="24">+</text>')+'</g>'; }
-function gbox(x,key,label,cls){ return '<g class="'+(cls||'')+'" data-v="'+key.toLowerCase()+'"><rect x="'+(x-35)+'" y="310" width="70" height="50" rx="8" fill="'+FILL[key]+'" stroke="'+C[key]+'" stroke-width="2.2"/><text x="'+x+'" y="344" text-anchor="middle" font-size="28">'+label+'</text></g>'; }
+function gbox(x,key,label,cls){ return '<g class="'+(cls||'')+'" data-v="'+key.toLowerCase()+'"><rect x="'+(x-35)+'" y="310" width="70" height="50" rx="8" fill="'+FILL[key]+'" stroke="'+C[key]+'" stroke-width="2.2"/><text x="'+x+'" y="332" text-anchor="middle" font-size="25">'+label+'</text><text x="'+x+'" y="353" text-anchor="middle" font-size="19" font-weight="700" fill="'+C[key]+'"><tspan font-style="italic">W</tspan>・<tspan font-style="italic">b</tspan></text></g>'; }
 function newTag(x,y,col){ return '<text x="'+x+'" y="'+y+'" class="newtag halo" fill="'+col+'" text-anchor="middle">追加</text>'; }
 
 function figStage1(){
@@ -345,7 +345,7 @@ function figStage1(){
 
 function stageLbl(k){ return k<6 ? '<div class="stage-lbl">'+["","","②","③","④","⑤"][k]+'の段階：まだ途中（完成は⑥）</div>' : '<div class="stage-lbl" style="color:#087d79">⑥ 完成した LSTM レイヤ</div>'; }
 function figCell(k){ // k = 2..6
-  var s = '<svg class="fig cellbig" viewBox="-75 0 1210 680" role="img" aria-label="LSTM レイヤの中身">'+mk();
+  var s = '<svg class="fig cellbig" viewBox="-75 0 1210 '+(k>=4?694:680)+'" role="img" aria-label="LSTM レイヤの中身">'+mk();
   s += '<rect x="150" y="70" width="770" height="440" rx="14" fill="#f5f0fc" stroke="#6f4aa8" stroke-width="2"/>';
   s += '<text x="168" y="102" class="s" font-weight="700" fill="#6f4aa8">今の時刻の LSTM レイヤ</text>';
   // 前後の時刻の LSTM レイヤ（c と h が横につながる）
@@ -383,7 +383,6 @@ function figCell(k){ // k = 2..6
   s += line("M200,618 V472", flb)+vlab(212,575,"x","t");
   s += '<text x="186" y="566" text-anchor="end" font-size="28" fill="#627170">Embedding から</text><text x="186" y="598" text-anchor="end" font-size="28" fill="#627170">分散表現（1×'+TR.D+'）</text>';
   for(var xb=0;xb<TR.D;xb++) s += '<rect x="'+(200-TR.D*15+xb*30)+'" y="620" width="30" height="26" fill="#f2f2f2" stroke="#333" stroke-width="1.5"/>';
-  s += '<text x="216" y="499" font-size="24" fill="#4d5b59">合流では計算しない。<tspan font-style="italic">x</tspan><tspan font-size="18" dy="6">t</tspan><tspan dy="-6"> と </tspan><tspan font-style="italic">h</tspan><tspan font-size="18" dy="6">t−1</tspan><tspan dy="-6"> を別々に運ぶ</tspan></text>';
   // 何らかの計算（c の作り方は④〜⑥で中身を作る）
   if(k<=3){
     s += '<g><rect x="240" y="115" width="400" height="315" rx="60" fill="#fff" stroke="#6f4aa8" stroke-dasharray="8 6"/>';
@@ -431,6 +430,7 @@ function figCell(k){ // k = 2..6
   // 呼び名：c は長期記憶、h は短期記憶
   [[78,82,"長期記憶",C.CC],[982,82,"長期記憶",C.CC],[78,410,"短期記憶","#4d5b59"],[982,410,"短期記憶","#4d5b59"]].forEach(function(q){
     s += '<text x="'+q[0]+'" y="'+q[1]+'" text-anchor="middle" font-size="29" font-weight="700" fill="'+q[3]+'">'+q[2]+'</text>'; });
+  if(k>=3) s += '<text x="290" y="'+(k===3?640:676)+'" class="s" fill="#555">重み <tspan font-style="italic">W</tspan> とバイアス <tspan font-style="italic">b</tspan> は、色付きの箱の中</text>';
   // 1×H の箱（c は金色、h は灰色）
   var vb=function(x,y,fill,st){ var o=''; for(var q=0;q<cPrev.length;q++) o+='<rect x="'+(x+q*30)+'" y="'+y+'" width="30" height="26" fill="'+fill+'" stroke="'+st+'" stroke-width="1.5"/>'; return o; };
   var CF="#f6e7c1", CS=C.CC, HF="#f2f2f2", HS="#4d5b59";
